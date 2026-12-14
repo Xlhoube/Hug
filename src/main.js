@@ -824,39 +824,63 @@ function playIntroSequence() {
   if (ui.introFallback) ui.introFallback.classList.add('hidden');
   video.classList.remove('hidden');
   video.muted = true;
+  video.defaultMuted = true;
+  video.setAttribute('muted', '');
+  video.playsInline = true;
+  video.setAttribute('playsinline', '');
+  video.setAttribute('webkit-playsinline', '');
+  video.autoplay = true;
   video.currentTime = 0;
-  if (ui.btnIntroSound) ui.btnIntroSound.textContent = '🔇 Som';
+  if (ui.btnIntroSound) ui.btnIntroSound.classList.add('hidden');
 
-  const sources = ['./intro.mp4', './public/intro.mp4'];
-  let srcIdx = 0;
+  const sources = ['./intro.mp4', './public/intro.mp4', 'intro.mp4', 'public/intro.mp4'];
+  let playAttemptedForIdx = -1;
 
-  const onError = () => {
-    srcIdx++;
-    if (srcIdx < sources.length) {
-      video.src = sources[srcIdx];
-      video.load();
-      video.play().catch(startFallbackIntro);
-    } else {
-      startFallbackIntro();
+  const tryPlayCurrent = (idx) => {
+    if (!introActive || playAttemptedForIdx === idx) return;
+    playAttemptedForIdx = idx;
+    const p = video.play();
+    if (p && typeof p.catch === 'function') {
+      p.catch((err) => {
+        if (!introActive) return;
+        if (err && err.name === 'NotAllowedError') {
+          startFallbackIntro();
+        }
+      });
     }
   };
 
+  const tryLoadSource = (idx) => {
+    if (!introActive) return;
+    if (idx >= sources.length) {
+      startFallbackIntro();
+      return;
+    }
+    video.onloadeddata = () => tryPlayCurrent(idx);
+    video.oncanplay = () => tryPlayCurrent(idx);
+    video.onerror = () => tryLoadSource(idx + 1);
+    video.src = sources[idx];
+    video.load();
+  };
+
   video.onended = () => finishIntro();
-  video.onerror = onError;
   video.ontimeupdate = () => {
     if (!ui.introStagePill) return;
     ui.introStagePill.textContent =
       video.currentTime >= 3.0 ? 'UGH! RESGATE PRÉ-HISTÓRICO' : 'BROS99 STUDIOS';
   };
 
-  video.src = sources[0];
-  video.load();
-  const playPromise = video.play();
-  if (playPromise && typeof playPromise.catch === 'function') {
-    playPromise.catch(() => {
-      startFallbackIntro();
-    });
-  }
+  tryLoadSource(0);
+
+  introFallbackTimers.push(
+    setTimeout(() => {
+      if (!introActive) return;
+      const fallbackHidden = !ui.introFallback || ui.introFallback.classList.contains('hidden');
+      if (fallbackHidden && (video.readyState < 2 || (video.paused && video.currentTime === 0))) {
+        startFallbackIntro();
+      }
+    }, 2200)
+  );
 }
 
 if (ui.btnSkipIntro) {

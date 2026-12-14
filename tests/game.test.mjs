@@ -477,7 +477,7 @@ test('Remotion intro and update modal are wired into index.html and bundled outp
   assert.ok(fs.existsSync(path.resolve('www', 'intro.mp4')), 'www/intro.mp4 must exist for Capacitor Android APK');
 });
 
-test('Android native AppUpdater plugin and manifest permissions are configured', () => {
+test('Android native AppUpdater plugin, security hardening, and CI Node 24 config are in place', () => {
   const manifest = fs.readFileSync(path.resolve('android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
   assert.ok(manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'), 'AndroidManifest must request REQUEST_INSTALL_PACKAGES');
   assert.ok(manifest.includes('android:allowBackup="false"'), 'AndroidManifest must disable allowBackup');
@@ -490,6 +490,21 @@ test('Android native AppUpdater plugin and manifest permissions are configured',
     'utf8'
   );
   assert.ok(mainActivity.includes('registerPlugin(AppUpdaterPlugin.class)'), 'MainActivity must register AppUpdaterPlugin');
+  assert.ok(
+    mainActivity.includes('setMediaPlaybackRequiresUserGesture(false)'),
+    'MainActivity must allow muted autoplay video in WebView'
+  );
+
+  assert.equal(
+    fs.existsSync(path.resolve('android', 'app', 'ugh-release.keystore')),
+    false,
+    'Tracked keystore must not exist in repository'
+  );
+  const buildGradle = fs.readFileSync(path.resolve('android', 'app', 'build.gradle'), 'utf8');
+  assert.equal(buildGradle.includes('ughremake2026'), false, 'build.gradle must not contain hardcoded signing password');
+
+  const workflow = fs.readFileSync(path.resolve('.github', 'workflows', 'release-apk.yml'), 'utf8');
+  assert.ok(workflow.includes("node-version: '24'"), 'CI workflow must use Node 24 for Capacitor CLI 9');
 });
 
 test('Special left-to-right village expedition levels scroll cameraX horizontally beyond WORLD_W', () => {
