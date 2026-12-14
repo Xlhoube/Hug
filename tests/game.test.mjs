@@ -22,12 +22,13 @@ function boxesOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-test('Level definitions integrity: 10 unique levels, valid pads, clearances, and passengers', () => {
-  assert.equal(LEVELS.length, 10);
+test('Level definitions integrity: 12 unique levels (10 classic + 2 special expeditions), valid pads, clearances, and passengers', () => {
+  assert.ok(LEVELS.length >= 12);
   const ids = new Set();
   const passwords = new Set();
 
   for (const lvl of LEVELS) {
+    const worldW = lvl.worldWidth || WORLD_W;
     assert.ok(!ids.has(lvl.id), `Duplicate level id ${lvl.id}`);
     ids.add(lvl.id);
     assert.ok(!passwords.has(lvl.password), `Duplicate password ${lvl.password}`);
@@ -39,7 +40,7 @@ test('Level definitions integrity: 10 unique levels, valid pads, clearances, and
     const padMap = new Map();
     for (const p of lvl.platforms) {
       assert.ok(p.w >= 120, `Level ${lvl.id} pad ${p.padId} width ${p.w} < 120`);
-      assert.ok(p.x >= 22 && p.x + p.w <= WORLD_W - 22, `Level ${lvl.id} pad ${p.padId} inside walls`);
+      assert.ok(p.x >= 22 && p.x + p.w <= worldW - 22, `Level ${lvl.id} pad ${p.padId} inside walls`);
       assert.ok(p.y >= 110 && p.y + p.h <= WORLD_H, `Level ${lvl.id} pad ${p.padId} vertical bounds`);
       assert.ok(!padMap.has(p.padId), `Duplicate padId ${p.padId} in level ${lvl.id}`);
       padMap.set(p.padId, p);
@@ -431,5 +432,26 @@ test('Auto-updater compares semver tags and resolves APK download URL', async ()
   assert.equal(res.status, 'update_available');
   assert.equal(res.latestVersion, '1.0.5');
   assert.equal(res.downloadUrl, 'https://example.com/ugh.apk');
+});
+
+test('Special left-to-right village expedition levels scroll cameraX horizontally beyond WORLD_W', () => {
+  const lvl11 = findLevelByPassword('ALDEIA');
+  const lvl12 = findLevelByPassword('CARAVANA');
+  assert.ok(lvl11 && lvl11.isSpecial && lvl11.worldWidth >= 2400);
+  assert.ok(lvl12 && lvl12.isSpecial && lvl12.worldWidth >= 2800);
+
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(11, 1);
+  assert.equal(engine.cameraX, 0);
+
+  const heli = engine.choppers[0];
+  heli.landed = false;
+  heli.x = 1300;
+  heli.y = 260;
+  for (let i = 0; i < 30; i++) {
+    engine.update(1 / 60, { p1: { up: true, right: true } });
+  }
+  assert.ok(heli.x > WORLD_W, `Chopper should fly past WORLD_W in special level, got x=${heli.x}`);
+  assert.ok(engine.cameraX > 300, `Expected cameraX > 300 while scrolling right, got ${engine.cameraX}`);
 });
 

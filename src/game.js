@@ -55,6 +55,7 @@ export class GameEngine {
     // Level runtime state
     this.level = LEVELS[0];
     this.levelTime = 0;
+    this.cameraX = 0;
     this.waterY = 560;
     this.choppers = [];
     this.passengers = [];
@@ -437,15 +438,24 @@ export class GameEngine {
     const prevX = heli.x;
     heli.updatePhysics(dt, input, wind);
 
-    // Screen boundaries
+    // Screen / Expedition world boundaries
+    const worldW = this.level.worldWidth || WORLD_W;
     const halfW = HELI_W * 0.5;
     const halfH = HELI_H * 0.5;
     if (heli.x < halfW + 4) {
       heli.x = halfW + 4;
       heli.vx = Math.abs(heli.vx) * 0.35;
-    } else if (heli.x > WORLD_W - halfW - 4) {
-      heli.x = WORLD_W - halfW - 4;
+    } else if (heli.x > worldW - halfW - 4) {
+      heli.x = worldW - halfW - 4;
       heli.vx = -Math.abs(heli.vx) * 0.35;
+    }
+    if (heli.playerIndex === 0) {
+      if (worldW > WORLD_W) {
+        const targetCamX = Math.max(0, Math.min(worldW - WORLD_W, heli.x - WORLD_W * 0.42));
+        this.cameraX += (targetCamX - this.cameraX) * Math.min(1, dt * 6);
+      } else {
+        this.cameraX = 0;
+      }
     }
     if (heli.y < halfH + 8) {
       heli.y = halfH + 8;

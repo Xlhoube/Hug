@@ -524,13 +524,16 @@ export class ThreeRenderer {
       roughness: 0.92,
       flatShading: true
     });
-    for (const side of [-1, 1]) {
+    const worldW = level.worldWidth || WORLD_W;
+    const leftCliffX = to3DX(0) - 2.2;
+    const rightCliffX = to3DX(worldW) + 2.2;
+    for (const [side, cliffX] of [[-1, leftCliffX], [1, rightCliffX]]) {
       for (let i = 0; i < 6; i++) {
         const yPos = -25 + i * 10.5;
         const w = 4.2 + ((i * 7) % 3) * 0.65;
         const block = new Mesh(new DodecahedronGeometry(w, 0), cliffMat);
         block.scale.set(0.95, 1.9, 1.8);
-        block.position.set(side * 50.2, yPos, -1.5 + (i % 2) * 1.2);
+        block.position.set(cliffX, yPos, -1.5 + (i % 2) * 1.2);
         block.rotation.set(i * 0.3, i * 0.6, side * 0.15);
         block.receiveShadow = true;
         this.levelGroup.add(block);
@@ -1956,15 +1959,19 @@ export class ThreeRenderer {
       this._rebuildLevel(engine.level);
     }
 
-    // Subtle parallax camera tracking around P1
+    // Camera tracking: horizontal scroll for wide expedition levels, subtle parallax for classic levels
     const p1 = engine.choppers[0];
-    const targetCamX = p1 ? clamp(to3DX(p1.x) * 0.035, -1.5, 1.5) : 0;
+    const worldW = engine.level.worldWidth || WORLD_W;
+    const isWide = worldW > WORLD_W;
+    const targetCamX = isWide
+      ? to3DX((engine.cameraX || 0) + WORLD_W * 0.5)
+      : (p1 ? clamp(to3DX(p1.x) * 0.035, -1.5, 1.5) : 0);
     const targetCamY = p1 ? clamp(to3DY(p1.y) * 0.025, -0.9, 0.9) : 0;
-    const smooth = Math.min(1, dt * 4);
+    const smooth = Math.min(1, dt * (isWide ? 8 : 4));
     this.camX += (targetCamX - this.camX) * smooth;
     this.camY += (targetCamY - this.camY) * smooth;
-    this.camera.position.set(this.camX, this.camY, 93.5);
-    this.camera.lookAt(this.camX * 0.35, this.camY * 0.35, 0);
+    this.camera.position.set(this.camX, this.camY, this.camZ || 102);
+    this.camera.lookAt(isWide ? this.camX : this.camX * 0.35, this.camY * 0.35, 0);
     this.camera.updateMatrixWorld();
 
     this._updateEnvironment(engine, dt);

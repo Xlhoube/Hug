@@ -410,6 +410,110 @@ export const LEVELS = [
       { fromPad: 3, toPad: 5, type: 'heavy', delay: 12.5 },
       { fromPad: 4, toPad: 5, type: 'normal', delay: 16.5 }
     ]
+  },
+
+  // 11. ESPECIAL — Travessia das Aldeias (Left-to-Right Expedition, 2400px wide)
+  {
+    id: 11,
+    password: 'ALDEIA',
+    isSpecial: true,
+    worldWidth: 2400,
+    biome: 'tropical',
+    namePt: '★ Travessia das Aldeias',
+    nameEn: '★ Village Crossing',
+    tipPt: 'Nível Especial! Voa da esquerda para a direita para levar o aldeão da Aldeia Oeste (1) até à Aldeia Leste (3)!',
+    tipEn: 'Special Level! Fly left-to-right across the valley to carry the villager from West Village (1) to East Village (3)!',
+    initialWaterY: 560,
+    maxWaterY: 360,
+    waterRiseSpeed: 1.4,
+    windBase: 4,
+    rain: false,
+    spawnP1: { x: 150, y: 438 },
+    spawnP2: { x: 205, y: 438 },
+    platforms: [
+      { padId: 1, x: 70, y: 460, w: 210, h: 32, hasCave: true },
+      { padId: 2, x: 1100, y: 375, w: 220, h: 32, hasCave: true },
+      { padId: 3, x: 2110, y: 420, w: 220, h: 32, hasCave: true }
+    ],
+    obstacles: [
+      { x: 640, y: 195, w: 120, h: 52 },
+      { x: 1620, y: 215, w: 130, h: 52 }
+    ],
+    trees: [
+      { x: 1210, y: 375, fruits: 4 },
+      { x: 2210, y: 420, fruits: 3 }
+    ],
+    stonePiles: [
+      { x: 105, y: 460 },
+      { x: 1140, y: 375 }
+    ],
+    enemies: [
+      { type: 'pterodactyl', x: 760, y: 290, minX: 420, maxX: 1040, speed: 105, amp: 24 },
+      { type: 'pterodactyl', x: 1750, y: 270, minX: 1400, maxX: 2040, speed: 115, amp: 26 }
+    ],
+    geysers: [
+      { x: 920, y: 555, width: 64, height: 340, strength: 390, period: 5.0, phase: 0 }
+    ],
+    passengers: [
+      { fromPad: 1, toPad: 3, type: 'normal', delay: 0.4 },
+      { fromPad: 2, toPad: 3, type: 'elder', delay: 2.0 },
+      { fromPad: 1, toPad: 2, type: 'kid', delay: 5.5 }
+    ]
+  },
+
+  // 12. ESPECIAL — Rota do Vulcão (Left-to-Right Expedition, 2800px wide)
+  {
+    id: 12,
+    password: 'CARAVANA',
+    isSpecial: true,
+    worldWidth: 2800,
+    biome: 'volcano',
+    namePt: '★ Rota do Vulcão',
+    nameEn: '★ Volcano Caravan',
+    tipPt: 'Expedição Especial! Cruza o desfiladeiro vulcânico da esquerda para a direita usando os gêiseres até à Aldeia do Cume (4)!',
+    tipEn: 'Special Expedition! Cross the volcanic gorge left-to-right riding steam geysers to Summit Village (4)!',
+    initialWaterY: 560,
+    maxWaterY: 320,
+    waterRiseSpeed: 1.7,
+    windBase: 10,
+    rain: false,
+    spawnP1: { x: 150, y: 443 },
+    spawnP2: { x: 205, y: 443 },
+    platforms: [
+      { padId: 1, x: 70, y: 465, w: 200, h: 32, hasCave: true },
+      { padId: 2, x: 960, y: 410, w: 230, h: 32, hasCave: true },
+      { padId: 3, x: 1800, y: 315, w: 210, h: 32, hasCave: true },
+      { padId: 4, x: 2510, y: 240, w: 220, h: 34, hasCave: true }
+    ],
+    obstacles: [
+      { x: 560, y: 215, w: 115, h: 50 },
+      { x: 1460, y: 185, w: 120, h: 52 },
+      { x: 2180, y: 140, w: 105, h: 48 }
+    ],
+    trees: [
+      { x: 1070, y: 410, fruits: 3 },
+      { x: 1900, y: 315, fruits: 4 }
+    ],
+    stonePiles: [
+      { x: 102, y: 465 },
+      { x: 1000, y: 410 },
+      { x: 1835, y: 315 }
+    ],
+    enemies: [
+      { type: 'triceratops', padId: 2, x: 1075, y: 410, minX: 985, maxX: 1170, speed: 62 },
+      { type: 'pterodactyl', x: 1550, y: 255, minX: 1240, maxX: 1760, speed: 120, amp: 24 },
+      { type: 'pterodactyl', x: 2240, y: 220, minX: 2030, maxX: 2470, speed: 125, amp: 22 }
+    ],
+    geysers: [
+      { x: 740, y: 555, width: 64, height: 360, strength: 410, period: 4.8, phase: 0 },
+      { x: 1560, y: 555, width: 64, height: 370, strength: 420, period: 4.8, phase: 2.2 },
+      { x: 2290, y: 555, width: 64, height: 390, strength: 430, period: 4.6, phase: 1.0 }
+    ],
+    passengers: [
+      { fromPad: 1, toPad: 4, type: 'heavy', delay: 0.4 },
+      { fromPad: 2, toPad: 4, type: 'kid', delay: 2.5 },
+      { fromPad: 3, toPad: 4, type: 'elder', delay: 5.0 }
+    ]
   }
 ];
 

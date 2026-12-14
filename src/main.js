@@ -301,7 +301,7 @@ function applyLocalization() {
 function renderLevelsGrid() {
   ui.levelsGrid.innerHTML = '';
   for (const lvl of LEVELS) {
-    const unlocked = lvl.id <= engine.progress.unlockedLevel;
+    const unlocked = Boolean(lvl.isSpecial) || lvl.id <= engine.progress.unlockedLevel;
     const stars = engine.progress.stars[lvl.id] || 0;
     const btn = document.createElement('button');
     btn.type = 'button';
