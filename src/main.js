@@ -15,6 +15,7 @@ const renderer2d = new GameRenderer(canvas);
 const audio = new SoundEngine();
 
 const ui = {
+  hudBar: document.querySelector('.hud-bar'),
   hudLevelLabel: document.getElementById('hud-level-label'),
   hudLevelVal: document.getElementById('hud-level-val'),
   hudRescuedLabel: document.getElementById('hud-rescued-label'),
@@ -161,6 +162,7 @@ let selectedPlayers = 1;
 let crtEnabled = false;
 let gfxMode = renderer3d.supported ? '3d' : '2d';
 let menuOpen = false;
+let introActive = false;
 let activeMenuTab = 'options';
 let touchEnabled =
   'ontouchstart' in window ||
@@ -254,6 +256,7 @@ function openUnifiedMenu(tabName = 'options') {
   ui.overlayMenu.classList.remove('hidden');
   syncMenuGameActions();
   syncOptionButtons();
+  syncTouchControlsVisibility();
 }
 
 function closeUnifiedMenu() {
@@ -262,6 +265,7 @@ function closeUnifiedMenu() {
   if (engine.state === 'paused') {
     engine.togglePause();
   }
+  syncTouchControlsVisibility();
 }
 
 function syncMenuGameActions() {
@@ -334,6 +338,7 @@ function applyLocalization() {
   syncOptionButtons();
   renderLevelsGrid();
   syncHud();
+  syncTouchControlsVisibility();
 }
 
 function renderLevelsGrid() {
@@ -369,6 +374,27 @@ function renderLevelsGrid() {
       startAndNotify(lvl.id);
     });
     ui.levelsGrid.appendChild(btn);
+  }
+}
+
+function syncTouchControlsVisibility() {
+  const updateOpen = Boolean(ui.overlayUpdate && !ui.overlayUpdate.classList.contains('hidden'));
+  const showTouch = Boolean(
+    touchEnabled &&
+    engine &&
+    engine.state === 'playing' &&
+    !introActive &&
+    !menuOpen &&
+    !updateOpen
+  );
+  if (ui.touchControls) {
+    ui.touchControls.classList.toggle('hidden', !showTouch);
+  }
+  if (!showTouch && (touchState.left || touchState.right || touchState.up || touchState.action)) {
+    clearAllInputs();
+  }
+  if (ui.hudBar) {
+    ui.hudBar.classList.toggle('hidden', Boolean(introActive));
   }
 }
 
@@ -417,6 +443,7 @@ function syncOverlays() {
 
   renderLevelsGrid();
   syncHud();
+  syncTouchControlsVisibility();
 }
 
 function syncHud() {
@@ -481,7 +508,7 @@ function applyGfxMode() {
 
 function setTouchEnabled(enabled) {
   touchEnabled = Boolean(enabled);
-  ui.touchControls.classList.toggle('hidden', !touchEnabled);
+  syncTouchControlsVisibility();
   syncOptionButtons();
 }
 
@@ -745,7 +772,6 @@ let pendingUpdateModal = false;
 let updatePromptDismissed = false;
 
 // Remotion Cinematic Intro Player (Bros99StudioIntro + UghGameIntro)
-let introActive = false;
 let introFallbackTimers = [];
 let introHideTimer = null;
 
@@ -781,6 +807,7 @@ function finishIntro() {
     pendingUpdateModal = false;
     openUpdateModal(latestUpdateInfo);
   }
+  syncTouchControlsVisibility();
 }
 
 function runClipFallback(clip, onDone) {
@@ -808,6 +835,7 @@ function playIntroSequence() {
   if (!ui.overlayIntro) return;
   clearIntroTimers();
   introActive = true;
+  syncTouchControlsVisibility();
   ui.overlayIntro.classList.remove('hidden', 'fade-out');
   if (ui.btnIntroSound) ui.btnIntroSound.classList.add('hidden');
 
@@ -992,11 +1020,13 @@ function openUpdateModal(info) {
     ui.btnUpdateLater.textContent = isEn ? 'Later' : 'Mais Tarde';
   }
   ui.overlayUpdate.classList.remove('hidden');
+  syncTouchControlsVisibility();
 }
 
 function closeUpdateModal() {
   if (!ui.overlayUpdate) return;
   ui.overlayUpdate.classList.add('hidden');
+  syncTouchControlsVisibility();
 }
 
 if (ui.btnUpdateClose) {

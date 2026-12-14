@@ -491,6 +491,14 @@ test('Remotion intro and update modal are wired into index.html and bundled outp
   assert.ok(rootComp.includes('durationInFrames={180}'), 'Bros99StudioIntro must be 180 frames (6.0s)');
   assert.ok(rootComp.includes('durationInFrames={210}'), 'UghGameIntro must be 210 frames (7.0s)');
   assert.ok(rootComp.includes('width={960}') && rootComp.includes('height={960}'), 'Remotion root must use 960x960 cross-aspect safe master');
+
+  const mainJs = fs.readFileSync(path.resolve('src', 'main.js'), 'utf8');
+  assert.ok(
+    mainJs.includes('function syncTouchControlsVisibility()') &&
+      mainJs.includes("engine.state === 'playing'") &&
+      mainJs.includes('!introActive'),
+    'src/main.js must show touch controls only during active gameplay and hide them during intro'
+  );
 });
 
 test('Android native AppUpdater plugin, security hardening, and CI Node 24 config are in place', () => {
