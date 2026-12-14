@@ -1,0 +1,85 @@
+name: Auto Build & Release Android APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Compute automatic version
+        id: ver
+        run: |
+          VERSION_CODE="${{ github.run_number }}"
+          VERSION_NAME="1.0.${{ github.run_number }}"
+          echo "code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+          echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Inject build version into APP_VERSION
+        run: |
+          node -e "
+            const fs = require('fs');
+            const p = 'src/constants.js';
+            const src = fs.readFileSync(p, 'utf8').replace(
+              /export const APP_VERSION = '[^']+';/,
+              \"export const APP_VERSION = '${{ steps.ver.outputs.name }}';\"
+            );
+            fs.writeFileSync(p, src, 'utf8');
+          "
+
+      - name: Bundle web assets and run unit tests
+        run: |
+          npm run bundle
+          npm test
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build signed Release APK
+        working-directory: android
+        env:
+          APP_VERSION_CODE: ${{ steps.ver.outputs.code }}
+          APP_VERSION_NAME: ${{ steps.ver.outputs.name }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Prepare Release APK asset
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk ugh-remake-release.apk
+          ls -lh ugh-remake-release.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          gh release create "$TAG" ugh-remake-release.apk \
+            --title "UGH! Resgate ${TAG}" \
+            --notes "Release automático gerado a partir do commit \`${{ github.sha }}\` no ramo \`main\`. Instala o ficheiro \`ugh-remake-release.apk\` no teu Android (atualiza diretamente sobre versões anteriores)." \
+            --latest

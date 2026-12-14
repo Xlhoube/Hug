@@ -1,0 +1,435 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { SPRITE_GRIDS, PIXEL_FONT } from '../src/sprites.js';
+
+import {
+  WORLD_W,
+  WORLD_H,
+  SAFE_LANDING_VY,
+  HARD_LANDING_VY,
+  MAX_HULL,
+  MAX_STAMINA,
+  HELI_H
+} from '../src/constants.js';
+import { LEVELS, findLevelByPassword } from '../src/levels.js';
+import { Helicopter, Stone, Fruit } from '../src/entities.js';
+import { GameEngine } from '../src/game.js';
+import { SoundEngine } from '../src/audio.js';
+
+function boxesOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+test('Level definitions integrity: 10 unique levels, valid pads, clearances, and passengers', () => {
+  assert.equal(LEVELS.length, 10);
+  const ids = new Set();
+  const passwords = new Set();
+
+  for (const lvl of LEVELS) {
+    assert.ok(!ids.has(lvl.id), `Duplicate level id ${lvl.id}`);
+    ids.add(lvl.id);
+    assert.ok(!passwords.has(lvl.password), `Duplicate password ${lvl.password}`);
+    passwords.add(lvl.password);
+
+    assert.ok(lvl.platforms.length >= 3, `Level ${lvl.id} needs >= 3 platforms`);
+    assert.ok(lvl.spawnP1.y < lvl.initialWaterY, `Level ${lvl.id} spawnP1 must be above water`);
+
+    const padMap = new Map();
+    for (const p of lvl.platforms) {
+      assert.ok(p.w >= 120, `Level ${lvl.id} pad ${p.padId} width ${p.w} < 120`);
+      assert.ok(p.x >= 22 && p.x + p.w <= WORLD_W - 22, `Level ${lvl.id} pad ${p.padId} inside walls`);
+      assert.ok(p.y >= 110 && p.y + p.h <= WORLD_H, `Level ${lvl.id} pad ${p.padId} vertical bounds`);
+      assert.ok(!padMap.has(p.padId), `Duplicate padId ${p.padId} in level ${lvl.id}`);
+      padMap.set(p.padId, p);
+    }
+
+    // Check non-overlapping platforms and >= 72px clearance above each platform
+    for (let i = 0; i < lvl.platforms.length; i++) {
+      const a = lvl.platforms[i];
+      for (let j = i + 1; j < lvl.platforms.length; j++) {
+        const b = lvl.platforms[j];
+        assert.ok(!boxesOverlap(a, b), `Level ${lvl.id} pads ${a.padId} and ${b.padId} overlap`);
+        // Check vertical clearance if horizontally overlapping
+        if (a.x < b.x + b.w && a.x + a.w > b.x) {
+          const upper = a.y < b.y ? a : b;
+          const lower = a.y < b.y ? b : a;
+          assert.ok(
+            lower.y - (upper.y + upper.h) >= 72,
+            `Level ${lvl.id} clearance between pad ${upper.padId} and ${lower.padId} < 72px`
+          );
+        }
+      }
+      for (const obs of lvl.obstacles || []) {
+        assert.ok(!boxesOverlap(a, obs), `Level ${lvl.id} obstacle overlaps pad ${a.padId}`);
+        if (a.x < obs.x + obs.w && a.x + a.w > obs.x && obs.y + obs.h <= a.y) {
+          assert.ok(
+            a.y - (obs.y + obs.h) >= 72,
+            `Level ${lvl.id} obstacle too close above pad ${a.padId}`
+          );
+        }
+      }
+    }
+
+    assert.ok(lvl.passengers.length >= 3, `Level ${lvl.id} needs >= 3 passengers`);
+    for (const ps of lvl.passengers) {
+      assert.ok(padMap.has(ps.fromPad), `Level ${lvl.id} missing fromPad ${ps.fromPad}`);
+      assert.ok(padMap.has(ps.toPad), `Level ${lvl.id} missing toPad ${ps.toPad}`);
+      assert.notEqual(ps.fromPad, ps.toPad, `Level ${lvl.id} passenger fromPad === toPad`);
+    }
+  }
+});
+
+test('Password lookup is case-insensitive and trims whitespace', () => {
+  assert.equal(findLevelByPassword('amanhecer')?.id, 1);
+  assert.equal(findLevelByPassword('  TriCeRa  ')?.id, 3);
+  assert.equal(findLevelByPassword('DILUVIO')?.id, 10);
+  assert.equal(findLevelByPassword('INVALID'), null);
+});
+
+test('Helicopter physics: gravity, pedaling thrust, stamina drain, and passenger weight', () => {
+  const heli = new Helicopter(0, 300, 200);
+  heli.updatePhysics(1 / 60, { up: false });
+  assert.ok(heli.vy > 0, 'Gravity should pull helicopter downward');
+
+  const idleVy = heli.vy;
+  const heliPedal = new Helicopter(0, 300, 200);
+  for (let i = 0; i < 15; i++) {
+    heliPedal.updatePhysics(1 / 60, { up: true });
+  }
+  assert.ok(heliPedal.vy < 0, 'Pedaling should produce upward velocity');
+  assert.ok(heliPedal.stamina < MAX_STAMINA, 'Pedaling should drain stamina');
+  assert.ok(heliPedal.vy < idleVy);
+
+  // Heavy passenger increases effective downward pull
+  const emptyHeli = new Helicopter(0, 300, 200);
+  const heavyHeli = new Helicopter(0, 300, 200);
+  heavyHeli.passenger = { weight: 1.5 };
+  emptyHeli.updatePhysics(1 / 60, { up: false });
+  heavyHeli.updatePhysics(1 / 60, { up: false });
+  assert.ok(heavyHeli.vy > emptyHeli.vy, 'Carrying a heavy passenger should increase downward acceleration');
+});
+
+test('Landing speed thresholds: safe landing vs hard landing vs crash', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+  const pad1 = engine.level.platforms[0];
+  const heli = engine.choppers[0];
+
+  // Safe landing
+  heli.landed = false;
+  heli.x = pad1.x + pad1.w * 0.7;
+  heli.y = pad1.y - HELI_H / 2 - 2;
+  heli.vy = SAFE_LANDING_VY - 25;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(heli.hull, MAX_HULL);
+  assert.equal(heli.landed, true);
+
+  // Hard landing (takes 1 hull damage)
+  heli.landed = false;
+  heli.invulnTimer = 0;
+  heli.y = pad1.y - HELI_H / 2 - 2;
+  heli.vy = SAFE_LANDING_VY + 25;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(heli.hull, MAX_HULL - 1);
+
+  // Extreme impact (takes 2 hull damage -> hull 0 -> game over)
+  heli.landed = false;
+  heli.invulnTimer = 0;
+  heli.y = pad1.y - HELI_H / 2 - 2;
+  heli.vy = HARD_LANDING_VY + 35;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(heli.hull, 0);
+  assert.equal(heli.alive, false);
+  assert.equal(engine.state, 'game_over');
+});
+
+test('Full passenger rescue flow completes level and unlocks next level', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+
+  const heli = engine.choppers[0];
+  // Deliver all passengers in Level 1 cleanly
+  for (const p of engine.passengers) {
+    p.state = 'waiting';
+    p.spawnTimer = 0;
+    const fromPad = engine.level.platforms.find((pl) => pl.padId === p.fromPad);
+    const toPad = engine.level.platforms.find((pl) => pl.padId === p.toPad);
+
+    // Move chopper beside passenger on source pad
+    heli.landed = true;
+    heli.landedPadId = fromPad.padId;
+    heli.x = p.x + 8;
+    heli.y = fromPad.y - HELI_H / 2;
+    engine.update(1 / 60, { p1: {} });
+    assert.equal(p.state, 'aboard');
+    assert.equal(heli.passenger, p);
+
+    // Move chopper to destination pad
+    heli.landed = true;
+    heli.landedPadId = toPad.padId;
+    heli.x = toPad.x + toPad.w * 0.6;
+    heli.y = toPad.y - HELI_H / 2;
+    engine.update(1 / 60, { p1: {} });
+    assert.equal(p.state, 'exiting');
+    assert.equal(heli.passenger, null);
+
+    // Advance exit animation
+    for (let i = 0; i < 60; i++) {
+      engine.update(1 / 60, { p1: {} });
+      if (p.state === 'delivered') break;
+    }
+    assert.equal(p.state, 'delivered');
+  }
+
+  assert.equal(engine.state, 'level_complete');
+  assert.ok(engine.score > 0);
+  assert.equal(engine.progress.unlockedLevel, 2);
+});
+
+test('Water rescue rope hoists swimming passenger aboard', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+  const p = engine.passengers[0];
+  const heli = engine.choppers[0];
+
+  p.state = 'swimming';
+  p.x = 500;
+  p.y = engine.waterY;
+  p.drownTimer = 15;
+
+  heli.landed = false;
+  heli.x = 500;
+  heli.y = engine.waterY - 48;
+  heli.vy = 0;
+
+  engine.update(1 / 60, { p1: { up: true } });
+  assert.ok(heli.rescueRopeLen > 0, 'Rescue rope should extend toward swimming passenger');
+
+  // Lower closer to complete hoist
+  heli.y = engine.waterY - 28;
+  engine.update(1 / 60, { p1: { up: true } });
+  assert.equal(p.state, 'aboard');
+  assert.equal(heli.passenger, p);
+});
+
+test('Stone -> Tree -> Fruit -> Stamina recovery loop', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+
+  const tree = engine.trees[0];
+  const initialFruits = tree.fruits;
+  const stone = new Stone(tree.x, tree.y - 50, 0, 10, 0);
+  engine.stones.push(stone);
+
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(tree.fruits, initialFruits - 1);
+  assert.equal(engine.fruits.length, 1);
+
+  const heli = engine.choppers[0];
+  heli.stamina = 30;
+  const fruit = engine.fruits[0];
+  heli.x = fruit.x;
+  heli.y = fruit.y;
+  engine.update(1 / 60, { p1: {} });
+
+  assert.ok(heli.stamina > 30, 'Eating fruit should replenish pilot stamina');
+  assert.equal(engine.fruits.length, 0);
+});
+
+test('Stone stuns patrolling dinosaur and awards bonus points', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(2, 1); // Level 2 has a Pterodactyl
+
+  const ptero = engine.enemies[0];
+  assert.equal(ptero.type, 'pterodactyl');
+  assert.equal(ptero.stunTimer, 0);
+
+  const prevScore = engine.score;
+  engine.stones.push(new Stone(ptero.x, ptero.y, 0, 0, 0));
+  engine.update(1 / 60, { p1: {} });
+
+  assert.ok(ptero.stunTimer > 0, 'Stone hit should stun pterodactyl');
+  assert.equal(engine.score, prevScore + 250);
+});
+
+test('Rising flood submerges low pads and triggers Game Over if swimmer drowns', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+  const startWater = engine.waterY;
+
+  for (let i = 0; i < 60; i++) {
+    engine.update(1 / 60, { p1: {} });
+  }
+  assert.ok(engine.waterY < startWater, 'Water level Y should decrease (rise) over time');
+
+  // Force flood to passenger pad and wait out drownTimer
+  const p = engine.passengers[0];
+  p.state = 'waiting';
+  engine.waterY = p.pad.y;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(p.state, 'swimming');
+
+  p.drownTimer = 0.01;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(engine.state, 'game_over');
+  assert.equal(engine.gameOverReason, 'reasonFlood');
+});
+
+test('index.html loads classic non-module game.bundle.js for proxy and mobile compatibility', () => {
+  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  assert.ok(!/type\s*=\s*["']module["']/i.test(html), 'index.html must not use type="module"');
+  assert.match(html, /<script\s+src="game\.bundle\.js[^"]*"><\/script>/i);
+});
+
+test('Helicopter lifts off cleanly from landed state with strong initial boost', () => {
+  const heli = new Helicopter(0, 200, 400);
+  heli.landed = true;
+  heli.landedPadId = 1;
+  heli.updatePhysics(1 / 60, { up: true });
+  assert.equal(heli.landed, false);
+  assert.ok(heli.vy <= -70, `Expected takeoff vy <= -70, got ${heli.vy}`);
+});
+
+test('GameEngine safely initializes when window.localStorage throws SecurityError', () => {
+  const prevWindow = globalThis.window;
+  const fakeWindow = {};
+  Object.defineProperty(fakeWindow, 'localStorage', {
+    get() {
+      throw new Error('SecurityError: The operation is insecure');
+    }
+  });
+  globalThis.window = fakeWindow;
+  try {
+    const engine = new GameEngine();
+    assert.equal(engine.state, 'title');
+    assert.equal(engine.storage, null);
+  } finally {
+    if (prevWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = prevWindow;
+    }
+  }
+});
+
+test('Pixel sprites and bitmap font have valid uniform grids and Portuguese glyphs', () => {
+  const spriteNames = Object.keys(SPRITE_GRIDS);
+  assert.ok(spriteNames.length >= 25);
+  for (const name of spriteNames) {
+    const grid = SPRITE_GRIDS[name];
+    assert.ok(Array.isArray(grid) && grid.length > 0, `Sprite ${name} should be non-empty`);
+    const rowWidth = grid[0].length;
+    assert.ok(rowWidth > 0, `Sprite ${name} width should be > 0`);
+    for (const row of grid) {
+      assert.equal(row.length, rowWidth, `Sprite ${name} has non-uniform row length`);
+    }
+  }
+
+  const requiredChars = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZÁÀÂÃÉÊÍÓÔÕÚÇ';
+  for (const ch of requiredChars) {
+    const glyph = PIXEL_FONT[ch];
+    assert.ok(Array.isArray(glyph), `Missing PIXEL_FONT glyph for ${ch}`);
+    assert.equal(glyph.length, 7, `Glyph ${ch} must have 7 rows`);
+    const width = glyph[0].length;
+    assert.ok(width > 0, `Glyph ${ch} width must be > 0`);
+    for (const row of glyph) {
+      assert.equal(row.length, width, `Glyph ${ch} has non-uniform row width`);
+    }
+  }
+});
+
+test('SoundEngine uses amplified audio defaults and clamps setMasterVolume(0..1.5)', () => {
+  const prevWindow = globalThis.window;
+  const makeParam = (init = 1) => ({
+    value: init,
+    setValueAtTime(v) { this.value = v; },
+    setTargetAtTime(v) { this.value = v; },
+    linearRampToValueAtTime(v) { this.value = v; },
+    exponentialRampToValueAtTime(v) { this.value = v; }
+  });
+  class FakeAudioContext {
+    constructor() {
+      this.currentTime = 0;
+      this.sampleRate = 44100;
+      this.state = 'running';
+      this.destination = { connect() {} };
+    }
+    createGain() {
+      return { gain: makeParam(1), connect() {} };
+    }
+    createDynamicsCompressor() {
+      return {
+        threshold: makeParam(0),
+        knee: makeParam(0),
+        ratio: makeParam(1),
+        attack: makeParam(0),
+        release: makeParam(0),
+        connect() {}
+      };
+    }
+    createBuffer(channels, length) {
+      const data = new Float32Array(length);
+      return { getChannelData: () => data };
+    }
+    resume() {
+      return Promise.resolve();
+    }
+  }
+
+  globalThis.window = { AudioContext: FakeAudioContext };
+  try {
+    const sound = new SoundEngine();
+    sound.unlock();
+    assert.ok(sound.musicGain.gain.value >= 0.75, `Expected musicGain >= 0.75, got ${sound.musicGain.gain.value}`);
+    assert.ok(sound.sfxGain.gain.value >= 0.95, `Expected sfxGain >= 0.95, got ${sound.sfxGain.gain.value}`);
+    assert.ok(sound.makeupGain.gain.value >= 1.5, `Expected makeupGain >= 1.5, got ${sound.makeupGain.gain.value}`);
+
+    sound.setMasterVolume(1.4);
+    assert.equal(sound.masterVolume, 1.4);
+    assert.equal(sound.master.gain.value, 1.4);
+
+    sound.setMasterVolume(3.0);
+    assert.equal(sound.masterVolume, 1.5);
+
+    sound.setMasterVolume(-1);
+    assert.equal(sound.masterVolume, 0);
+  } finally {
+    if (prevWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = prevWindow;
+    }
+  }
+});
+
+test('Bundled dist/ugh-remake.html inlines Three.js with zero external CDN URLs', () => {
+  const htmlPath = path.resolve('dist', 'ugh-remake.html');
+  assert.ok(fs.existsSync(htmlPath), 'dist/ugh-remake.html must exist');
+  const html = fs.readFileSync(htmlPath, 'utf8');
+  assert.ok(html.includes('WebGLRenderer'), 'Bundled HTML must include inline Three.js WebGLRenderer');
+  assert.ok(!/<script[^>]+src=["']https?:\/\//i.test(html), 'Must not reference external script CDN');
+  assert.ok(!/<link[^>]+href=["']https?:\/\//i.test(html), 'Must not reference external stylesheet CDN');
+});
+
+test('Auto-updater compares semver tags and resolves APK download URL', async () => {
+  const { isNewerVersion, checkForAppUpdate } = await import('../src/updater.js');
+  assert.equal(isNewerVersion('v1.0.1', '1.0.0'), true);
+  assert.equal(isNewerVersion('v1.0.0', '1.0.0'), false);
+  assert.equal(isNewerVersion('v2.0.0', '1.9.9'), true);
+
+  const mockFetch = async () => ({
+    ok: true,
+    json: async () => ({
+      tag_name: 'v1.0.5',
+      html_url: 'https://github.com/Xlhoube/Hug/releases/tag/v1.0.5',
+      assets: [{ name: 'ugh-remake-release.apk', browser_download_url: 'https://example.com/ugh.apk' }]
+    })
+  });
+  const res = await checkForAppUpdate('1.0.0', mockFetch);
+  assert.equal(res.status, 'update_available');
+  assert.equal(res.latestVersion, '1.0.5');
+  assert.equal(res.downloadUrl, 'https://example.com/ugh.apk');
+});
+

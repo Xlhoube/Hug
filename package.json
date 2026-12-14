@@ -1,0 +1,20 @@
+{
+  "name": "ugh-remake",
+  "version": "1.0.0",
+  "description": "Playable remake of the 1992 classic Ugh! with procedural Amiga-inspired prehistoric music, sound effects, 10 rising-flood levels, and 1P/2P co-op.",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test tests/game.test.mjs",
+    "bundle": "node scripts/bundle.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "esbuild": "^0.28.2"
+  }
+}

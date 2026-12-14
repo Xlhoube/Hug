@@ -1,0 +1,9 @@
+{
+  "appId": "com.xlhoube.ugh",
+  "appName": "UGH! Resgate",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#140f0b"
+  }
+}

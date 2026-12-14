@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>UGH! — Resgate Pré-Histórico (Remake)</title>
+  <meta name="description" content="Remake moderno do clássico de 1992 Ugh! com helicóptero pré-histórico a pedais, cheia a subir, dinossauros, música tema e efeitos sonoros." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232d2219'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='14' fill='%23ffd56b'%3EU!%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css?v=3" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Minimal Floating Borderless HUD -->
+    <header class="hud-bar" aria-label="Painel do Jogo">
+      <div class="hud-group hud-info">
+        <div class="hud-chip hud-level">
+          <span id="hud-level-label" class="hud-label">Nível</span>
+          <strong id="hud-level-val" class="hud-val">1 — Vale do Amanhecer</strong>
+        </div>
+        <div class="hud-chip">
+          <span id="hud-rescued-label" class="hud-label">Resgatados</span>
+          <strong id="hud-rescued-val" class="hud-val mono">0 / 3</strong>
+        </div>
+        <div class="hud-chip">
+          <span id="hud-score-label" class="hud-label">Pontos</span>
+          <strong id="hud-score-val" class="hud-val mono">0</strong>
+          <span id="hud-combo-badge" class="combo-badge hidden">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-meters">
+        <div class="hud-meter" title="Casco">
+          <span id="hud-hull-label" class="hud-label">Casco</span>
+          <div id="hud-hull-hearts" class="hearts-row">♥♥♥</div>
+        </div>
+        <div class="hud-meter" title="Fôlego">
+          <span id="hud-stamina-label" class="hud-label">Fôlego</span>
+          <div class="meter-track"><div id="hud-stamina-fill" class="meter-fill stamina"></div></div>
+        </div>
+        <div class="hud-meter" title="Cheia">
+          <span id="hud-flood-label" class="hud-label">Cheia</span>
+          <div class="meter-track"><div id="hud-flood-fill" class="meter-fill flood"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-group hud-actions">
+        <button id="btn-pause" class="icon-btn menu-trigger-btn" type="button" title="Menu &amp; Opções (P / Esc)" aria-label="Menu e Opções">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          <span id="ui-hud-menu-lbl">Menu</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Borderless Fullscreen Stage -->
+    <main class="stage-frame">
+      <div class="canvas-wrapper">
+        <canvas id="game-canvas-3d" aria-label="Área 3D do jogo UGH!"></canvas>
+        <canvas id="game-canvas" width="960" height="600" aria-label="Área do jogo UGH!"></canvas>
+        <div id="crt-overlay" class="crt-overlay hidden" aria-hidden="true"></div>
+
+        <!-- Level Tip Banner -->
+        <div id="level-banner" class="level-banner hidden" aria-live="polite"></div>
+
+        <!-- Title Screen Overlay -->
+        <section id="overlay-title" class="overlay-card" aria-label="Menu Principal">
+          <div class="stone-plaque">
+            <div class="title-emblem">
+              <h1 id="ui-game-title" class="carved-title">UGH!</h1>
+              <p id="ui-subtitle" class="subtitle">Resgate Pré-Histórico</p>
+            </div>
+            <p id="ui-tagline" class="tagline">
+              Pedala o helicóptero de bambu, salva os habitantes das cavernas antes que a cheia suba e sobrevive aos dinossauros!
+            </p>
+
+            <div class="cta-row">
+              <button id="btn-play" class="btn-primary" type="button">Jogar Agora</button>
+              <button id="btn-open-menu" class="btn-secondary" type="button">Menu &amp; Opções</button>
+            </div>
+
+            <div id="ui-title-controls" class="controls-strip">
+              <span><strong>J1:</strong> Setas + Espaço</span>
+              <span><strong>J2:</strong> WASD + E</span>
+              <span><strong>P / Esc:</strong> Menu</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Unified Single Menu Overlay (Options + Levels + How to Play) -->
+        <section id="overlay-menu" class="overlay-card hidden" aria-label="Menu e Opções">
+          <div class="stone-plaque plaque-wide unified-menu">
+            <div class="plaque-header">
+              <h2 id="ui-menu-title">Menu &amp; Opções</h2>
+              <button id="btn-menu-close" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+            </div>
+
+            <!-- Unified Menu Tabs -->
+            <div class="menu-tabs" role="tablist" aria-label="Secções do Menu">
+              <button id="tab-btn-options" class="menu-tab active" type="button" role="tab" aria-selected="true">Opções</button>
+              <button id="tab-btn-levels" class="menu-tab" type="button" role="tab" aria-selected="false">Níveis &amp; Passwords</button>
+              <button id="tab-btn-help" class="menu-tab" type="button" role="tab" aria-selected="false">Como Jogar</button>
+            </div>
+
+            <!-- Tab 1: All Options & Game Actions -->
+            <div id="tab-panel-options" class="tab-panel" role="tabpanel">
+              <div id="menu-game-actions" class="cta-row menu-actions-row hidden">
+                <button id="btn-resume" class="btn-primary" type="button">Retomar</button>
+                <button id="btn-pause-restart" class="btn-secondary" type="button">Reiniciar Nível</button>
+                <button id="btn-pause-menu" class="btn-secondary" type="button">Menu Principal</button>
+              </div>
+
+              <div class="mode-switch" role="group" aria-label="Modo de Jogadores">
+                <button id="btn-mode-1p" class="mode-pill active" type="button">1 Jogador</button>
+                <button id="btn-mode-2p" class="mode-pill" type="button">2 Jogadores Co-op</button>
+              </div>
+
+              <div class="volume-control">
+                <label id="ui-volume-label" for="volume-slider">Volume</label>
+                <input id="volume-slider" type="range" min="0" max="150" step="5" value="100" />
+                <span id="volume-val" class="mono">100%</span>
+              </div>
+
+              <div class="options-grid">
+                <button id="btn-music" class="option-toggle active-toggle" type="button">Música: ON</button>
+                <button id="btn-sfx" class="option-toggle active-toggle" type="button">Efeitos: ON</button>
+                <button id="btn-gfx" class="option-toggle active-toggle" type="button">Gráficos: 3D</button>
+                <button id="btn-fullscreen" class="option-toggle" type="button">Ecrã Inteiro: OFF</button>
+                <button id="btn-crt" class="option-toggle" type="button">Filtro CRT: OFF</button>
+                <button id="btn-touch-toggle" class="option-toggle" type="button">Controlos Táteis: OFF</button>
+                <button id="btn-lang" class="option-toggle" type="button">Idioma: PT</button>
+                <button id="btn-update-check" class="option-toggle" type="button">Atualizações (v1.0.0)</button>
+              </div>
+            </div>
+
+            <!-- Tab 2: Levels & Passwords -->
+            <div id="tab-panel-levels" class="tab-panel hidden" role="tabpanel">
+              <p id="ui-locked-hint" class="hint-text">Completa os níveis anteriores ou usa uma password</p>
+              <div id="levels-grid" class="levels-grid"></div>
+              <form id="password-form" class="password-bar">
+                <input id="password-input" type="text" maxlength="18" autocomplete="off" placeholder="INSERIR PASSWORD" />
+                <button id="btn-password-go" class="btn-primary btn-sm" type="submit">Ir</button>
+                <span id="password-feedback" class="password-feedback" aria-live="polite"></span>
+              </form>
+            </div>
+
+            <!-- Tab 3: Controls & Rules -->
+            <div id="tab-panel-help" class="tab-panel hidden" role="tabpanel">
+              <div class="help-columns">
+                <div class="help-block">
+                  <h3 id="ui-p1-label">Jogador 1</h3>
+                  <p id="ui-p1-keys" class="key-desc">Setas (Pedalar/Mover) • Espaço / Enter (Pedra)</p>
+                  <h3 id="ui-p2-label">Jogador 2</h3>
+                  <p id="ui-p2-keys" class="key-desc">W A S D (Pedalar/Mover) • E / Shift Esq. (Pedra)</p>
+                  <p id="ui-pause-hint" class="hint-text">P ou Esc para abrir menu • R para reiniciar</p>
+                </div>
+                <ul class="rules-list">
+                  <li id="ui-rule-1"></li>
+                  <li id="ui-rule-2"></li>
+                  <li id="ui-rule-3"></li>
+                  <li id="ui-rule-4"></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Level Complete / Victory Overlay -->
+        <section id="overlay-complete" class="overlay-card hidden" aria-label="Nível Concluído">
+          <div class="stone-plaque">
+            <h2 id="ui-complete-title">Nível Concluído!</h2>
+            <p id="ui-complete-sub" class="hint-text hidden"></p>
+            <div id="ui-stars-display" class="stars-row" aria-label="Classificação">★★★</div>
+            <div class="stats-table">
+              <div class="stat-row"><span id="stat-rescues-lbl">Resgates &amp; Bónus</span><strong id="stat-rescues-val" class="mono">0</strong></div>
+              <div class="stat-row"><span id="stat-time-lbl">Bónus de Rapidez</span><strong id="stat-time-val" class="mono">0</strong></div>
+              <div class="stat-row"><span id="stat-hull-lbl">Bónus de Casco</span><strong id="stat-hull-val" class="mono">0</strong></div>
+              <div class="stat-row stat-total"><span id="stat-total-lbl">Pontuação do Nível</span><strong id="stat-total-val" class="mono">0</strong></div>
+            </div>
+            <div id="next-password-box" class="password-reveal">
+              <span id="ui-next-pwd-lbl">Password do Próximo Nível</span>
+              <code id="ui-next-pwd-val">BAMBU</code>
+            </div>
+            <div class="cta-row">
+              <button id="btn-next-level" class="btn-primary" type="button">Próximo Nível</button>
+              <button id="btn-complete-replay" class="btn-secondary" type="button">Repetir</button>
+              <button id="btn-complete-menu" class="btn-secondary" type="button">Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section id="overlay-gameover" class="overlay-card hidden" aria-label="Fim de Jogo">
+          <div class="stone-plaque">
+            <h2 id="ui-gameover-title" class="danger-title">Fim de Jogo</h2>
+            <p id="ui-gameover-reason" class="tagline"></p>
+            <div class="stats-table">
+              <div class="stat-row stat-total"><span id="ui-go-score-lbl">Pontos</span><strong id="ui-go-score-val" class="mono">0</strong></div>
+            </div>
+            <div class="cta-row">
+              <button id="btn-retry" class="btn-primary" type="button">Reiniciar Nível</button>
+              <button id="btn-go-menu" class="btn-secondary" type="button">Menu Principal</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Floating Touch Controls -->
+    <footer id="touch-controls" class="touch-controls hidden" aria-label="Controlos Táteis">
+      <div id="touch-dpad" class="touch-pad touch-dpad">
+        <button id="touch-left" class="touch-btn touch-dir" type="button">◀ <span data-touch="left">ESQ</span></button>
+        <button id="touch-right" class="touch-btn touch-dir" type="button"><span data-touch="right">DIR</span> ▶</button>
+      </div>
+      <div class="touch-pad touch-actions">
+        <button id="touch-action" class="touch-btn touch-stone" type="button">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 17l-2-5 4-6 7-2 6 5 1 6-5 4H8z"/></svg>
+          <span data-touch="action">PEDRA</span>
+        </button>
+        <button id="touch-up" class="touch-btn touch-pedal" type="button">▲ <span data-touch="up">PEDALAR</span></button>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.bundle.js?v=3"></script>
+</body>
+</html>

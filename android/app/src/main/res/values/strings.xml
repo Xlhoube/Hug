@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">UGH! Resgate</string>
+    <string name="title_activity_main">UGH! Resgate</string>
+    <string name="package_name">com.xlhoube.ugh</string>
+    <string name="custom_url_scheme">com.xlhoube.ugh</string>
+</resources>

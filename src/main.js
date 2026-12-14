@@ -1,0 +1,915 @@
+import { APP_VERSION, FIXED_DT, MAX_HULL } from './constants.js';
+import { SoundEngine } from './audio.js';
+import { LEVELS, findLevelByPassword } from './levels.js';
+import { GameEngine } from './game.js';
+import { GameRenderer } from './renderer.js';
+import { ThreeRenderer } from './renderer3d.js';
+import { checkForAppUpdate } from './updater.js';
+
+const canvas3d = document.getElementById('game-canvas-3d');
+const canvas = document.getElementById('game-canvas');
+const canvasWrapper = canvas ? canvas.parentElement : null;
+const renderer3d = new ThreeRenderer(canvas3d, canvas);
+const renderer2d = new GameRenderer(canvas);
+const audio = new SoundEngine();
+
+const ui = {
+  hudLevelLabel: document.getElementById('hud-level-label'),
+  hudLevelVal: document.getElementById('hud-level-val'),
+  hudRescuedLabel: document.getElementById('hud-rescued-label'),
+  hudRescuedVal: document.getElementById('hud-rescued-val'),
+  hudScoreLabel: document.getElementById('hud-score-label'),
+  hudScoreVal: document.getElementById('hud-score-val'),
+  hudComboBadge: document.getElementById('hud-combo-badge'),
+  hudHullLabel: document.getElementById('hud-hull-label'),
+  hudHullHearts: document.getElementById('hud-hull-hearts'),
+  hudStaminaLabel: document.getElementById('hud-stamina-label'),
+  hudStaminaFill: document.getElementById('hud-stamina-fill'),
+  hudFloodLabel: document.getElementById('hud-flood-label'),
+  hudFloodFill: document.getElementById('hud-flood-fill'),
+  uiHudMenuLbl: document.getElementById('ui-hud-menu-lbl'),
+
+  btnPause: document.getElementById('btn-pause'),
+  crtOverlay: document.getElementById('crt-overlay'),
+  levelBanner: document.getElementById('level-banner'),
+
+  overlayTitle: document.getElementById('overlay-title'),
+  overlayMenu: document.getElementById('overlay-menu'),
+  overlayComplete: document.getElementById('overlay-complete'),
+  overlayGameover: document.getElementById('overlay-gameover'),
+
+  uiGameTitle: document.getElementById('ui-game-title'),
+  uiSubtitle: document.getElementById('ui-subtitle'),
+  uiTagline: document.getElementById('ui-tagline'),
+  btnPlay: document.getElementById('btn-play'),
+  btnOpenMenu: document.getElementById('btn-open-menu'),
+
+  uiMenuTitle: document.getElementById('ui-menu-title'),
+  btnMenuClose: document.getElementById('btn-menu-close'),
+  tabBtnOptions: document.getElementById('tab-btn-options'),
+  tabBtnLevels: document.getElementById('tab-btn-levels'),
+  tabBtnHelp: document.getElementById('tab-btn-help'),
+  tabPanelOptions: document.getElementById('tab-panel-options'),
+  tabPanelLevels: document.getElementById('tab-panel-levels'),
+  tabPanelHelp: document.getElementById('tab-panel-help'),
+
+  menuGameActions: document.getElementById('menu-game-actions'),
+  btnResume: document.getElementById('btn-resume'),
+  btnPauseRestart: document.getElementById('btn-pause-restart'),
+  btnPauseMenu: document.getElementById('btn-pause-menu'),
+
+  btnMode1p: document.getElementById('btn-mode-1p'),
+  btnMode2p: document.getElementById('btn-mode-2p'),
+  uiVolumeLabel: document.getElementById('ui-volume-label'),
+  volumeSlider: document.getElementById('volume-slider'),
+  volumeVal: document.getElementById('volume-val'),
+
+  btnMusic: document.getElementById('btn-music'),
+  btnSfx: document.getElementById('btn-sfx'),
+  btnGfx: document.getElementById('btn-gfx'),
+  btnFullscreen: document.getElementById('btn-fullscreen'),
+  btnCrt: document.getElementById('btn-crt'),
+  btnTouchToggle: document.getElementById('btn-touch-toggle'),
+  btnLang: document.getElementById('btn-lang'),
+  btnUpdateCheck: document.getElementById('btn-update-check'),
+
+  uiLockedHint: document.getElementById('ui-locked-hint'),
+  levelsGrid: document.getElementById('levels-grid'),
+  passwordForm: document.getElementById('password-form'),
+  passwordInput: document.getElementById('password-input'),
+  btnPasswordGo: document.getElementById('btn-password-go'),
+  passwordFeedback: document.getElementById('password-feedback'),
+
+  uiP1Label: document.getElementById('ui-p1-label'),
+  uiP1Keys: document.getElementById('ui-p1-keys'),
+  uiP2Label: document.getElementById('ui-p2-label'),
+  uiP2Keys: document.getElementById('ui-p2-keys'),
+  uiPauseHint: document.getElementById('ui-pause-hint'),
+  uiRule1: document.getElementById('ui-rule-1'),
+  uiRule2: document.getElementById('ui-rule-2'),
+  uiRule3: document.getElementById('ui-rule-3'),
+  uiRule4: document.getElementById('ui-rule-4'),
+
+  uiCompleteTitle: document.getElementById('ui-complete-title'),
+  uiCompleteSub: document.getElementById('ui-complete-sub'),
+  uiStarsDisplay: document.getElementById('ui-stars-display'),
+  statRescuesLbl: document.getElementById('stat-rescues-lbl'),
+  statRescuesVal: document.getElementById('stat-rescues-val'),
+  statTimeLbl: document.getElementById('stat-time-lbl'),
+  statTimeVal: document.getElementById('stat-time-val'),
+  statHullLbl: document.getElementById('stat-hull-lbl'),
+  statHullVal: document.getElementById('stat-hull-val'),
+  statTotalLbl: document.getElementById('stat-total-lbl'),
+  statTotalVal: document.getElementById('stat-total-val'),
+  nextPasswordBox: document.getElementById('next-password-box'),
+  uiNextPwdLbl: document.getElementById('ui-next-pwd-lbl'),
+  uiNextPwdVal: document.getElementById('ui-next-pwd-val'),
+  btnNextLevel: document.getElementById('btn-next-level'),
+  btnCompleteReplay: document.getElementById('btn-complete-replay'),
+  btnCompleteMenu: document.getElementById('btn-complete-menu'),
+
+  uiGameoverTitle: document.getElementById('ui-gameover-title'),
+  uiGameoverReason: document.getElementById('ui-gameover-reason'),
+  uiGoScoreLbl: document.getElementById('ui-go-score-lbl'),
+  uiGoScoreVal: document.getElementById('ui-go-score-val'),
+  btnRetry: document.getElementById('btn-retry'),
+  btnGoMenu: document.getElementById('btn-go-menu'),
+
+  touchControls: document.getElementById('touch-controls'),
+  touchDpad: document.getElementById('touch-dpad'),
+  touchLeft: document.getElementById('touch-left'),
+  touchRight: document.getElementById('touch-right'),
+  touchUp: document.getElementById('touch-up'),
+  touchAction: document.getElementById('touch-action')
+};
+
+let selectedPlayers = 1;
+let crtEnabled = false;
+let gfxMode = renderer3d.supported ? '3d' : '2d';
+let menuOpen = false;
+let activeMenuTab = 'options';
+let touchEnabled =
+  'ontouchstart' in window ||
+  navigator.maxTouchPoints > 0 ||
+  Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+let bannerTimer = 0;
+
+const keysDown = new Set();
+const touchState = { left: false, right: false, up: false, action: false };
+
+let engine = null;
+engine = new GameEngine({
+  audio,
+  lang: 'pt',
+  onStateChange: () => {
+    if (engine) syncOverlays();
+  }
+});
+
+function showBanner(msg, seconds = 5.5) {
+  ui.levelBanner.textContent = msg;
+  ui.levelBanner.classList.remove('hidden');
+  bannerTimer = seconds;
+}
+
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function syncOptionButtons() {
+  ui.btnMusic.textContent = audio.musicEnabled ? engine.t('musicOn') : engine.t('musicOff');
+  ui.btnMusic.classList.toggle('active-toggle', audio.musicEnabled);
+  ui.btnMusic.classList.toggle('muted', !audio.musicEnabled);
+
+  ui.btnSfx.textContent = audio.sfxEnabled ? engine.t('sfxOn') : engine.t('sfxOff');
+  ui.btnSfx.classList.toggle('active-toggle', audio.sfxEnabled);
+  ui.btnSfx.classList.toggle('muted', !audio.sfxEnabled);
+
+  const isPixel = gfxMode === '2d';
+  ui.btnGfx.textContent = isPixel ? engine.t('gfx2dFull') : engine.t('gfx3dFull');
+  ui.btnGfx.classList.toggle('active-toggle', !isPixel);
+  ui.btnGfx.disabled = !renderer3d.supported;
+
+  const fsOn = isFullscreenActive();
+  ui.btnFullscreen.textContent = fsOn ? engine.t('fullscreenOn') : engine.t('fullscreenOff');
+  ui.btnFullscreen.classList.toggle('active-toggle', fsOn);
+
+  ui.btnCrt.textContent = crtEnabled ? engine.t('crtOn') : engine.t('crtOff');
+  ui.btnCrt.classList.toggle('active-toggle', crtEnabled);
+
+  ui.btnTouchToggle.textContent = touchEnabled ? engine.t('touchOn') : engine.t('touchOff');
+  ui.btnTouchToggle.classList.toggle('active-toggle', touchEnabled);
+
+  ui.btnLang.textContent = `${engine.t('langLabel')}: ${engine.lang.toUpperCase()}`;
+}
+
+function selectMenuTab(tabName) {
+  activeMenuTab = tabName;
+  const isOpt = tabName === 'options';
+  const isLvl = tabName === 'levels';
+  const isHelp = tabName === 'help';
+
+  ui.tabBtnOptions.classList.toggle('active', isOpt);
+  ui.tabBtnLevels.classList.toggle('active', isLvl);
+  ui.tabBtnHelp.classList.toggle('active', isHelp);
+
+  ui.tabBtnOptions.setAttribute('aria-selected', String(isOpt));
+  ui.tabBtnLevels.setAttribute('aria-selected', String(isLvl));
+  ui.tabBtnHelp.setAttribute('aria-selected', String(isHelp));
+
+  ui.tabPanelOptions.classList.toggle('hidden', !isOpt);
+  ui.tabPanelLevels.classList.toggle('hidden', !isLvl);
+  ui.tabPanelHelp.classList.toggle('hidden', !isHelp);
+
+  if (isLvl) {
+    renderLevelsGrid();
+  }
+}
+
+function openUnifiedMenu(tabName = 'options') {
+  if (engine.state === 'playing') {
+    engine.togglePause();
+  }
+  menuOpen = true;
+  selectMenuTab(tabName);
+  ui.passwordFeedback.textContent = '';
+  ui.overlayMenu.classList.remove('hidden');
+  syncMenuGameActions();
+  syncOptionButtons();
+}
+
+function closeUnifiedMenu() {
+  menuOpen = false;
+  ui.overlayMenu.classList.add('hidden');
+  if (engine.state === 'paused') {
+    engine.togglePause();
+  }
+}
+
+function syncMenuGameActions() {
+  const inGame = engine.state === 'paused' || engine.state === 'playing';
+  ui.menuGameActions.classList.toggle('hidden', !inGame);
+}
+
+function applyLocalization() {
+  ui.hudLevelLabel.textContent = engine.t('levelLabel');
+  ui.hudRescuedLabel.textContent = engine.t('rescuedLabel');
+  ui.hudScoreLabel.textContent = engine.t('scoreLabel');
+  ui.hudHullLabel.textContent = engine.t('hullLabel');
+  ui.hudStaminaLabel.textContent = engine.t('staminaLabel');
+  ui.hudFloodLabel.textContent = engine.t('floodLabel');
+  ui.uiHudMenuLbl.textContent = engine.t('menuBtnShort');
+
+  ui.uiGameTitle.textContent = engine.t('gameTitle');
+  ui.uiSubtitle.textContent = engine.t('subtitle');
+  ui.uiTagline.textContent = engine.t('tagline');
+  ui.btnPlay.textContent = engine.t('startGame');
+  ui.btnOpenMenu.textContent = engine.t('menuTitle');
+
+  ui.uiMenuTitle.textContent = engine.t('menuTitle');
+  ui.tabBtnOptions.textContent = engine.t('tabOptions');
+  ui.tabBtnLevels.textContent = engine.t('levelsBtn');
+  ui.tabBtnHelp.textContent = engine.t('howToPlayBtn');
+
+  ui.btnMode1p.textContent = engine.t('playSolo');
+  ui.btnMode2p.textContent = engine.t('playCoop');
+  ui.uiVolumeLabel.textContent = engine.t('volumeLabel');
+  ui.btnResume.textContent = engine.t('resumeBtn');
+  ui.btnPauseRestart.textContent = engine.t('restartBtn');
+  ui.btnPauseMenu.textContent = engine.t('menuBtn');
+
+  ui.uiLockedHint.textContent = engine.t('lockedHint');
+  ui.passwordInput.placeholder = engine.t('passwordPlaceholder');
+  ui.btnPasswordGo.textContent = engine.t('passwordGo');
+
+  ui.uiP1Label.textContent = engine.t('p1Label');
+  ui.uiP1Keys.textContent = engine.t('p1Keys');
+  ui.uiP2Label.textContent = engine.t('p2Label');
+  ui.uiP2Keys.textContent = engine.t('p2Keys');
+  ui.uiPauseHint.textContent = engine.t('pauseKeyHint');
+  ui.uiRule1.textContent = engine.t('rule1');
+  ui.uiRule2.textContent = engine.t('rule2');
+  ui.uiRule3.textContent = engine.t('rule3');
+  ui.uiRule4.textContent = engine.t('rule4');
+
+  ui.statRescuesLbl.textContent = engine.t('statRescues');
+  ui.statTimeLbl.textContent = engine.t('statTime');
+  ui.statHullLbl.textContent = engine.t('statHull');
+  ui.statTotalLbl.textContent = engine.t('statTotal');
+  ui.uiNextPwdLbl.textContent = engine.t('nextPasswordLabel');
+  ui.btnNextLevel.textContent = engine.t('nextLevelBtn');
+  ui.btnCompleteReplay.textContent = engine.t('restartBtn');
+  ui.btnCompleteMenu.textContent = engine.t('menuBtn');
+
+  ui.uiGameoverTitle.textContent = engine.t('gameOverTitle');
+  ui.uiGoScoreLbl.textContent = engine.t('scoreLabel');
+  ui.btnRetry.textContent = engine.t('restartBtn');
+  ui.btnGoMenu.textContent = engine.t('menuBtn');
+
+  document.documentElement.lang = engine.lang;
+
+  document.querySelector('[data-touch="left"]').textContent = engine.t('touchLeft');
+  document.querySelector('[data-touch="right"]').textContent = engine.t('touchRight');
+  document.querySelector('[data-touch="up"]').textContent = engine.t('touchUp');
+  document.querySelector('[data-touch="action"]').textContent = engine.t('touchAction');
+
+  syncOptionButtons();
+  renderLevelsGrid();
+  syncHud();
+}
+
+function renderLevelsGrid() {
+  ui.levelsGrid.innerHTML = '';
+  for (const lvl of LEVELS) {
+    const unlocked = lvl.id <= engine.progress.unlockedLevel;
+    const stars = engine.progress.stars[lvl.id] || 0;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'level-card';
+    btn.disabled = !unlocked;
+    const name = engine.lang === 'en' ? lvl.nameEn : lvl.namePt;
+    const starsStr = unlocked ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '🔒';
+    btn.innerHTML = `
+      <span class="level-card-num">${engine.t('levelLabel')} ${lvl.id}</span>
+      <span class="level-card-name">${name}</span>
+      <span class="level-card-stars">${starsStr}</span>
+    `;
+    btn.addEventListener('click', () => {
+      audio.unlock();
+      audio.playUiClick();
+      menuOpen = false;
+      ui.overlayMenu.classList.add('hidden');
+      startAndNotify(lvl.id);
+    });
+    ui.levelsGrid.appendChild(btn);
+  }
+}
+
+function syncOverlays() {
+  ui.overlayTitle.classList.toggle('hidden', engine.state !== 'title');
+  ui.overlayGameover.classList.toggle('hidden', engine.state !== 'game_over');
+
+  const isWin = engine.state === 'level_complete' || engine.state === 'campaign_victory';
+  ui.overlayComplete.classList.toggle('hidden', !isWin);
+
+  if (engine.state === 'paused') {
+    menuOpen = true;
+    ui.overlayMenu.classList.remove('hidden');
+  } else if (!menuOpen) {
+    ui.overlayMenu.classList.add('hidden');
+  }
+  syncMenuGameActions();
+
+  if (isWin) {
+    const st = engine.lastStats;
+    const isFinal = engine.state === 'campaign_victory';
+    ui.uiCompleteTitle.textContent = isFinal
+      ? engine.t('campaignVictoryTitle')
+      : engine.t('levelCompleteTitle');
+    ui.uiCompleteSub.textContent = engine.t('campaignVictorySub');
+    ui.uiCompleteSub.classList.toggle('hidden', !isFinal);
+    ui.uiStarsDisplay.textContent = '★'.repeat(st.stars) + '☆'.repeat(3 - st.stars);
+    ui.statRescuesVal.textContent = String(st.rescuesScore);
+    ui.statTimeVal.textContent = String(st.timeBonus);
+    ui.statHullVal.textContent = String(st.hullBonus);
+    ui.statTotalVal.textContent = String(st.totalLevelScore);
+    ui.nextPasswordBox.classList.toggle('hidden', !st.nextPassword);
+    ui.uiNextPwdVal.textContent = st.nextPassword;
+    ui.btnNextLevel.classList.toggle('hidden', isFinal);
+  }
+
+  if (engine.state === 'game_over') {
+    ui.uiGameoverReason.textContent = engine.t(engine.gameOverReason || 'reasonCrash');
+    ui.uiGoScoreVal.textContent = String(engine.score);
+  }
+
+  if (engine.state !== 'playing') {
+    ui.levelBanner.classList.add('hidden');
+    ui.touchUp.classList.remove('hint-pulse');
+  }
+
+  renderLevelsGrid();
+  syncHud();
+}
+
+function syncHud() {
+  const lvl = engine.level;
+  const lvlName = engine.lang === 'en' ? lvl.nameEn : lvl.namePt;
+  ui.hudLevelVal.textContent = `${lvl.id} — ${lvlName}`;
+
+  const totalP = engine.passengers.length;
+  const doneP = engine.getDeliveredCount();
+  ui.hudRescuedVal.textContent = `${doneP} / ${totalP}`;
+  ui.hudScoreVal.textContent = String(engine.score);
+
+  if (engine.combo > 1) {
+    ui.hudComboBadge.textContent = `x${engine.combo}`;
+    ui.hudComboBadge.classList.remove('hidden');
+  } else {
+    ui.hudComboBadge.classList.add('hidden');
+  }
+
+  const p1 = engine.choppers[0];
+  const p2 = engine.choppers[1];
+  if (p1) {
+    const h1 = '♥'.repeat(p1.hull) + '♡'.repeat(Math.max(0, MAX_HULL - p1.hull));
+    if (p2) {
+      const h2 = '♥'.repeat(p2.hull) + '♡'.repeat(Math.max(0, MAX_HULL - p2.hull));
+      ui.hudHullHearts.textContent = `${h1} | ${h2}`;
+    } else {
+      ui.hudHullHearts.textContent = h1;
+    }
+    const minStam = p2 && p2.alive ? Math.min(p1.stamina, p2.stamina) : p1.stamina;
+    ui.hudStaminaFill.style.width = `${Math.max(0, Math.min(100, minStam))}%`;
+  }
+
+  const floodPct = Math.round(engine.getFloodRatio() * 100);
+  ui.hudFloodFill.style.width = `${floodPct}%`;
+
+  const showLiftoffHint =
+    engine.state === 'playing' &&
+    engine.levelTime < 6 &&
+    Boolean(p1 && p1.landed);
+  ui.touchUp.classList.toggle('hint-pulse', showLiftoffHint);
+}
+
+function startAndNotify(levelId) {
+  engine.startGame(levelId, selectedPlayers);
+  const tip = engine.lang === 'en' ? engine.level.tipEn : engine.level.tipPt;
+  showBanner(`${engine.t('levelLabel')} ${engine.level.id}: ${tip}`, 6.0);
+}
+
+function applyGfxMode() {
+  const isPixel = gfxMode === '2d';
+  if (canvasWrapper) {
+    canvasWrapper.classList.toggle('pixel-mode', isPixel);
+  }
+  syncOptionButtons();
+  if (isPixel) {
+    renderer2d.resize();
+  } else {
+    renderer3d.resize();
+  }
+}
+
+function setTouchEnabled(enabled) {
+  touchEnabled = Boolean(enabled);
+  ui.touchControls.classList.toggle('hidden', !touchEnabled);
+  syncOptionButtons();
+}
+
+// Unified Menu & Button Wiring
+ui.btnPlay.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  startAndNotify(1);
+});
+
+ui.btnOpenMenu.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  openUnifiedMenu('options');
+});
+
+ui.btnPause.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  if (menuOpen) {
+    closeUnifiedMenu();
+  } else {
+    openUnifiedMenu('options');
+  }
+});
+
+ui.btnMenuClose.addEventListener('click', () => {
+  audio.playUiClick();
+  closeUnifiedMenu();
+});
+
+ui.tabBtnOptions.addEventListener('click', () => {
+  audio.playUiClick();
+  selectMenuTab('options');
+});
+ui.tabBtnLevels.addEventListener('click', () => {
+  audio.playUiClick();
+  selectMenuTab('levels');
+});
+ui.tabBtnHelp.addEventListener('click', () => {
+  audio.playUiClick();
+  selectMenuTab('help');
+});
+
+ui.btnResume.addEventListener('click', () => {
+  audio.playUiClick();
+  closeUnifiedMenu();
+});
+
+ui.btnPauseRestart.addEventListener('click', () => {
+  audio.playUiClick();
+  menuOpen = false;
+  ui.overlayMenu.classList.add('hidden');
+  engine.restartLevel();
+  const tip = engine.lang === 'en' ? engine.level.tipEn : engine.level.tipPt;
+  showBanner(tip, 4.5);
+});
+
+ui.btnPauseMenu.addEventListener('click', () => {
+  audio.playUiClick();
+  menuOpen = false;
+  ui.overlayMenu.classList.add('hidden');
+  engine.startDemo();
+});
+
+ui.btnMode1p.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  selectedPlayers = 1;
+  ui.btnMode1p.classList.add('active');
+  ui.btnMode2p.classList.remove('active');
+});
+
+ui.btnMode2p.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  selectedPlayers = 2;
+  ui.btnMode2p.classList.add('active');
+  ui.btnMode1p.classList.remove('active');
+});
+
+ui.volumeSlider.addEventListener('input', () => {
+  audio.unlock();
+  const pct = Math.max(0, Math.min(150, Number(ui.volumeSlider.value) || 0));
+  audio.setMasterVolume(pct / 100);
+  ui.volumeVal.textContent = `${pct}%`;
+});
+
+ui.btnMusic.addEventListener('click', () => {
+  audio.unlock();
+  audio.setMusicEnabled(!audio.musicEnabled);
+  syncOptionButtons();
+});
+
+ui.btnSfx.addEventListener('click', () => {
+  audio.unlock();
+  audio.setSfxEnabled(!audio.sfxEnabled);
+  syncOptionButtons();
+});
+
+ui.btnGfx.addEventListener('click', () => {
+  if (!renderer3d.supported) return;
+  audio.unlock();
+  audio.playUiClick();
+  gfxMode = gfxMode === '3d' ? '2d' : '3d';
+  applyGfxMode();
+});
+
+ui.btnFullscreen.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  try {
+    if (!isFullscreenActive()) {
+      const req = document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen;
+      if (req) req.call(document.documentElement);
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) exit.call(document);
+    }
+  } catch {
+    // ignore if sandbox disallows fullscreen API
+  }
+  syncOptionButtons();
+});
+
+document.addEventListener('fullscreenchange', () => {
+  syncOptionButtons();
+  if (gfxMode === '3d') renderer3d.resize();
+  else renderer2d.resize();
+});
+
+ui.btnCrt.addEventListener('click', () => {
+  crtEnabled = !crtEnabled;
+  ui.crtOverlay.classList.toggle('hidden', !crtEnabled);
+  syncOptionButtons();
+});
+
+ui.btnTouchToggle.addEventListener('click', () => {
+  audio.unlock();
+  setTouchEnabled(!touchEnabled);
+});
+
+ui.btnLang.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  engine.setLang(engine.lang === 'pt' ? 'en' : 'pt');
+  applyLocalization();
+});
+
+let latestUpdateInfo = null;
+async function runUpdateCheck(manual = false) {
+  if (!ui.btnUpdateCheck) return;
+  const isEn = engine.lang === 'en';
+  if (manual) {
+    ui.btnUpdateCheck.textContent = isEn ? 'Checking...' : 'A verificar...';
+  }
+  const res = await checkForAppUpdate(APP_VERSION);
+  latestUpdateInfo = res;
+  if (res.status === 'update_available') {
+    ui.btnUpdateCheck.textContent = isEn
+      ? `Update APK (v${res.latestVersion})`
+      : `Atualizar APK (v${res.latestVersion})`;
+    ui.btnUpdateCheck.classList.add('active-toggle');
+    showBanner(
+      isEn
+        ? `New version v${res.latestVersion} available! Open Menu to update.`
+        : `Nova versão v${res.latestVersion} disponível! Abre o Menu para atualizar.`,
+      6.5
+    );
+  } else if (res.status === 'up_to_date') {
+    ui.btnUpdateCheck.textContent = isEn
+      ? `Up to date (v${APP_VERSION})`
+      : `Atualizado (v${APP_VERSION})`;
+    ui.btnUpdateCheck.classList.remove('active-toggle');
+  } else {
+    ui.btnUpdateCheck.textContent = isEn
+      ? `Updates (v${APP_VERSION})`
+      : `Atualizações (v${APP_VERSION})`;
+  }
+}
+
+if (ui.btnUpdateCheck) {
+  ui.btnUpdateCheck.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
+    if (latestUpdateInfo && latestUpdateInfo.status === 'update_available' && latestUpdateInfo.downloadUrl) {
+      window.open(latestUpdateInfo.downloadUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+    runUpdateCheck(true);
+  });
+  setTimeout(() => runUpdateCheck(false), 1800);
+}
+
+ui.passwordForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  audio.unlock();
+  const lvl = findLevelByPassword(ui.passwordInput.value);
+  if (!lvl) {
+    ui.passwordFeedback.textContent = engine.t('passwordInvalid');
+    return;
+  }
+  engine.unlockLevel(lvl.id);
+  ui.passwordFeedback.textContent = engine.t('passwordAccepted');
+  audio.playBoard();
+  menuOpen = false;
+  ui.overlayMenu.classList.add('hidden');
+  startAndNotify(lvl.id);
+});
+
+ui.btnNextLevel.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  engine.nextLevel();
+  const tip = engine.lang === 'en' ? engine.level.tipEn : engine.level.tipPt;
+  showBanner(`${engine.t('levelLabel')} ${engine.level.id}: ${tip}`, 6.0);
+});
+
+ui.btnCompleteReplay.addEventListener('click', () => {
+  audio.playUiClick();
+  engine.restartLevel();
+});
+
+ui.btnCompleteMenu.addEventListener('click', () => {
+  audio.playUiClick();
+  engine.startDemo();
+});
+
+ui.btnRetry.addEventListener('click', () => {
+  audio.unlock();
+  audio.playUiClick();
+  engine.restartLevel();
+});
+
+ui.btnGoMenu.addEventListener('click', () => {
+  audio.playUiClick();
+  engine.startDemo();
+});
+
+// Global first-gesture audio unlock + auto-show touch controls on real touch
+const unlockAudioOnce = () => audio.unlock();
+window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
+window.addEventListener(
+  'touchstart',
+  () => {
+    audio.unlock();
+    if (!touchEnabled) {
+      setTouchEnabled(true);
+    }
+  },
+  { passive: true }
+);
+
+// Keyboard handling
+window.addEventListener('keydown', (e) => {
+  audio.unlock();
+  if (document.activeElement === ui.passwordInput) return;
+
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+    if (engine.state === 'playing' || engine.state === 'paused') {
+      e.preventDefault();
+    }
+  }
+
+  keysDown.add(e.code);
+
+  if (e.code === 'KeyP' || e.code === 'Escape') {
+    if (menuOpen) {
+      closeUnifiedMenu();
+    } else {
+      openUnifiedMenu('options');
+    }
+  } else if (e.code === 'KeyR' && (engine.state === 'playing' || engine.state === 'game_over')) {
+    engine.restartLevel();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  keysDown.delete(e.code);
+});
+
+// Multi-touch Pointer Engine
+const pointerSets = {
+  left: new Set(),
+  right: new Set(),
+  up: new Set(),
+  action: new Set()
+};
+const dpadPointers = new Map();
+
+function syncTouchStateFromSets() {
+  touchState.left = pointerSets.left.size > 0;
+  touchState.right = pointerSets.right.size > 0;
+  touchState.up = pointerSets.up.size > 0;
+  touchState.action = pointerSets.action.size > 0;
+
+  ui.touchLeft.classList.toggle('pressed', touchState.left);
+  ui.touchRight.classList.toggle('pressed', touchState.right);
+  ui.touchUp.classList.toggle('pressed', touchState.up);
+  ui.touchAction.classList.toggle('pressed', touchState.action);
+}
+
+function clearAllInputs() {
+  keysDown.clear();
+  pointerSets.left.clear();
+  pointerSets.right.clear();
+  pointerSets.up.clear();
+  pointerSets.action.clear();
+  dpadPointers.clear();
+  syncTouchStateFromSets();
+}
+
+window.addEventListener('blur', () => {
+  clearAllInputs();
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    clearAllInputs();
+    if (engine.state === 'playing') {
+      openUnifiedMenu('options');
+    }
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (gfxMode === '3d') {
+    renderer3d.resize();
+  } else {
+    renderer2d.resize();
+  }
+});
+
+function bindPointerAction(el, prop) {
+  const onDown = (ev) => {
+    ev.preventDefault();
+    audio.unlock();
+    pointerSets[prop].add(ev.pointerId);
+    try {
+      el.setPointerCapture(ev.pointerId);
+    } catch {
+      // ignore if capture unavailable
+    }
+    syncTouchStateFromSets();
+  };
+  const onUp = (ev) => {
+    ev.preventDefault();
+    pointerSets[prop].delete(ev.pointerId);
+    syncTouchStateFromSets();
+  };
+  el.addEventListener('pointerdown', onDown);
+  el.addEventListener('pointerup', onUp);
+  el.addEventListener('pointercancel', onUp);
+  el.addEventListener('lostpointercapture', onUp);
+}
+
+function getDpadDirection(clientX) {
+  const rect = ui.touchDpad.getBoundingClientRect();
+  return clientX < rect.left + rect.width * 0.5 ? 'left' : 'right';
+}
+
+function syncDpadFromMap() {
+  pointerSets.left.clear();
+  pointerSets.right.clear();
+  for (const [pid, dir] of dpadPointers.entries()) {
+    if (dir === 'left') pointerSets.left.add(pid);
+    else pointerSets.right.add(pid);
+  }
+  syncTouchStateFromSets();
+}
+
+if (ui.touchDpad) {
+  ui.touchDpad.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    audio.unlock();
+    dpadPointers.set(ev.pointerId, getDpadDirection(ev.clientX));
+    try {
+      ui.touchDpad.setPointerCapture(ev.pointerId);
+    } catch {
+      // ignore if capture unavailable
+    }
+    syncDpadFromMap();
+  });
+
+  ui.touchDpad.addEventListener('pointermove', (ev) => {
+    if (!dpadPointers.has(ev.pointerId)) return;
+    ev.preventDefault();
+    const nextDir = getDpadDirection(ev.clientX);
+    if (dpadPointers.get(ev.pointerId) !== nextDir) {
+      dpadPointers.set(ev.pointerId, nextDir);
+      syncDpadFromMap();
+    }
+  });
+
+  const releaseDpad = (ev) => {
+    if (!dpadPointers.has(ev.pointerId)) return;
+    ev.preventDefault();
+    dpadPointers.delete(ev.pointerId);
+    syncDpadFromMap();
+  };
+  ui.touchDpad.addEventListener('pointerup', releaseDpad);
+  ui.touchDpad.addEventListener('pointercancel', releaseDpad);
+  ui.touchDpad.addEventListener('lostpointercapture', releaseDpad);
+}
+
+bindPointerAction(ui.touchUp, 'up');
+bindPointerAction(ui.touchAction, 'action');
+
+// Prevent long-press context menus on touch controls and canvas
+ui.touchControls.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+if (canvas3d) {
+  canvas3d.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+setTouchEnabled(touchEnabled);
+applyGfxMode();
+
+function gatherInputs() {
+  return {
+    p1: {
+      up: keysDown.has('ArrowUp') || touchState.up || (selectedPlayers === 1 && keysDown.has('KeyW')),
+      down: keysDown.has('ArrowDown') || (selectedPlayers === 1 && keysDown.has('KeyS')),
+      left: keysDown.has('ArrowLeft') || touchState.left || (selectedPlayers === 1 && keysDown.has('KeyA')),
+      right: keysDown.has('ArrowRight') || touchState.right || (selectedPlayers === 1 && keysDown.has('KeyD')),
+      action:
+        keysDown.has('Space') ||
+        keysDown.has('Enter') ||
+        keysDown.has('ShiftRight') ||
+        touchState.action ||
+        (selectedPlayers === 1 && keysDown.has('KeyE'))
+    },
+    p2: {
+      up: keysDown.has('KeyW'),
+      down: keysDown.has('KeyS'),
+      left: keysDown.has('KeyA'),
+      right: keysDown.has('KeyD'),
+      action: keysDown.has('KeyE') || keysDown.has('ShiftLeft')
+    }
+  };
+}
+
+// Main fixed-timestep loop
+let lastTs = performance.now();
+let acc = 0;
+
+function frame(ts) {
+  const elapsed = Math.min(0.1, (ts - lastTs) / 1000);
+  lastTs = ts;
+  acc += elapsed;
+
+  if (bannerTimer > 0) {
+    bannerTimer -= elapsed;
+    if (bannerTimer <= 0) {
+      ui.levelBanner.classList.add('hidden');
+    }
+  }
+
+  while (acc >= FIXED_DT) {
+    engine.update(FIXED_DT, gatherInputs());
+    acc -= FIXED_DT;
+  }
+
+  if (gfxMode === '3d') {
+    renderer3d.render(engine, elapsed);
+  } else {
+    renderer2d.render(engine, elapsed);
+  }
+  if (engine.state === 'playing') {
+    syncHud();
+  }
+
+  requestAnimationFrame(frame);
+}
+
+applyLocalization();
+syncOverlays();
+requestAnimationFrame(frame);
