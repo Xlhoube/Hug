@@ -305,10 +305,12 @@ export class ThreeRenderer {
     this.renderer.setSize(width, height, false);
 
     const aspect = width / Math.max(1, height);
-    const baseAspect = WORLD_W / WORLD_H;
-    this.camZ = aspect >= baseAspect
-      ? 93.5
-      : clamp(49.5 / (Math.tan((18 * Math.PI) / 180) * aspect), 93.5, 225);
+    const halfFovRad = (18 * Math.PI) / 180;
+    const tanHalfFov = Math.tan(halfFovRad);
+    // Guarantee both full world height (66 units with HUD margin) and width (102 units) fit on screen
+    const zForHeight = 33.5 / tanHalfFov;
+    const zForWidth = 51.5 / (tanHalfFov * Math.max(0.35, aspect));
+    this.camZ = clamp(Math.max(zForHeight, zForWidth), 102, 260);
 
     if (this.camera) {
       this.camera.aspect = aspect;
