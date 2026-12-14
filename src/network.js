@@ -23,22 +23,53 @@ export function decodeInputMask(mask) {
   };
 }
 
-export function packSignal(desc) {
-  const json = JSON.stringify({ t: desc.type, s: desc.sdp });
-  if (typeof btoa === 'function') {
-    return btoa(unescape(encodeURIComponent(json)));
+function utf8ToBase64(str) {
+  if (typeof TextEncoder !== 'undefined' && typeof btoa === 'function') {
+    const bytes = new TextEncoder().encode(str);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) {
+      bin += String.fromCharCode(bytes[i]);
+    }
+    return btoa(bin);
   }
-  return Buffer.from(json, 'utf8').toString('base64');
+  return Buffer.from(str, 'utf8').toString('base64');
+}
+
+function base64ToUtf8(b64) {
+  if (typeof TextDecoder !== 'undefined' && typeof atob === 'function') {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) {
+      bytes[i] = bin.charCodeAt(i);
+    }
+    return new TextDecoder().decode(bytes);
+  }
+  return Buffer.from(b64, 'base64').toString('utf8');
+}
+
+export function packSignal(desc) {
+  if (!desc || (desc.type !== 'offer' && desc.type !== 'answer') || typeof desc.sdp !== 'string') {
+    throw new Error('Invalid signal descriptor');
+  }
+  if (desc.sdp.length > 65536) {
+    throw new Error('Signal payload too large');
+  }
+  return utf8ToBase64(JSON.stringify({ t: desc.type, s: desc.sdp }));
 }
 
 export function unpackSignal(code) {
   const clean = String(code || '').trim();
   if (!clean) throw new Error('Empty signal code');
-  const json = typeof atob === 'function'
-    ? decodeURIComponent(escape(atob(clean)))
-    : Buffer.from(clean, 'base64').toString('utf8');
+  if (clean.length > 98304) throw new Error('Signal code too large');
+  const json = base64ToUtf8(clean);
   const parsed = JSON.parse(json);
-  if (!parsed || !parsed.t || !parsed.s) {
+  if (
+    !parsed ||
+    (parsed.t !== 'offer' && parsed.t !== 'answer') ||
+    typeof parsed.s !== 'string' ||
+    parsed.s.length === 0 ||
+    parsed.s.length > 65536
+  ) {
     throw new Error('Invalid signal payload');
   }
   return { type: parsed.t, sdp: parsed.s };

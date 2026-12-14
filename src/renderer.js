@@ -215,6 +215,10 @@ export class GameRenderer {
     ctx.drawImage(this._getBackdropCanvas(biomeKey, level), 0, 0);
     this._drawClouds(ctx, level);
     this._drawWaterfall(ctx, biomeKey, engine.waterY);
+
+    const camPx = this._px(engine.cameraX || 0);
+    ctx.save();
+    ctx.translate(-camPx, 0);
     this._drawGeysers(ctx, engine.geysers);
     this._drawObstacles(ctx, level.obstacles || [], biome);
     this._drawPlatforms(ctx, level.platforms, biome, engine);
@@ -225,8 +229,10 @@ export class GameRenderer {
     this._drawPassengers(ctx, engine.passengers, engine);
     this._drawStones(ctx, engine.stones);
     this._drawChoppers(ctx, engine.choppers, level.platforms);
-    this._drawWater(ctx, engine.waterY, biome, engine);
     this._drawParticles(ctx, engine.particles, engine.floatingTexts);
+    ctx.restore();
+
+    this._drawWater(ctx, engine.waterY, biome, engine);
     this._drawWeather(ctx, engine);
     this._drawFloodIndicator(ctx, engine);
     ctx.restore();

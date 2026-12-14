@@ -61,6 +61,28 @@
         <!-- Level Tip Banner -->
         <div id="level-banner" class="level-banner hidden" aria-live="polite"></div>
 
+        <!-- Remotion Cinematic Intro Overlay (Bros99StudioIntro + UghGameIntro) -->
+        <section id="overlay-intro" class="intro-overlay" aria-label="Introdução Cinemática">
+          <video id="intro-video" class="intro-video" playsinline muted autoplay preload="auto"></video>
+          <div id="intro-fallback" class="intro-fallback hidden" aria-hidden="true">
+            <div id="intro-fallback-bros" class="intro-scene intro-scene-bros">
+              <div class="intro-bros-card">
+                <div class="intro-bros-logo">BROS99</div>
+              </div>
+              <div class="intro-bros-sub">GAME STUDIO PRESENTS</div>
+            </div>
+            <div id="intro-fallback-ugh" class="intro-scene intro-scene-ugh hidden">
+              <div class="intro-ugh-title">UGH!</div>
+              <div class="intro-ugh-sub">RESGATE PRÉ-HISTÓRICO</div>
+            </div>
+          </div>
+          <div id="intro-stage-pill" class="intro-stage-pill">BROS99 STUDIOS</div>
+          <div class="intro-controls">
+            <button id="btn-intro-sound" class="icon-btn" type="button" aria-label="Som da introdução">🔇 Som</button>
+            <button id="btn-skip-intro" class="btn-primary btn-sm" type="button">Saltar ▶▶</button>
+          </div>
+        </section>
+
         <!-- Title Screen Overlay -->
         <section id="overlay-title" class="overlay-card title-backdrop" aria-label="Menu Principal">
           <div class="stone-plaque title-plaque">
@@ -102,7 +124,7 @@
             </p>
 
             <div class="title-feature-pills" aria-hidden="true">
-              <span class="feat-pill pill-jungle">🌴 10 Níveis</span>
+              <span class="feat-pill pill-jungle">🌴 12 Níveis</span>
               <span class="feat-pill pill-water">🌊 Cheia Dinâmica</span>
               <span class="feat-pill pill-dino">🦖 Dinossauros 3D</span>
             </div>
@@ -163,6 +185,7 @@
                 <button id="btn-crt" class="option-toggle" type="button">Filtro CRT: OFF</button>
                 <button id="btn-touch-toggle" class="option-toggle" type="button">Controlos Táteis: OFF</button>
                 <button id="btn-lang" class="option-toggle" type="button">Idioma: PT</button>
+                <button id="btn-replay-intro" class="option-toggle" type="button">Rever Intro</button>
                 <button id="btn-update-check" class="option-toggle" type="button">Atualizações (v1.0.0)</button>
               </div>
             </div>
@@ -261,6 +284,28 @@
             <div class="cta-row">
               <button id="btn-retry" class="btn-primary" type="button">Reiniciar Nível</button>
               <button id="btn-go-menu" class="btn-secondary" type="button">Menu Principal</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- App Update Modal -->
+        <section id="overlay-update" class="overlay-card hidden" aria-label="Atualização da Aplicação">
+          <div class="stone-plaque">
+            <div class="plaque-header">
+              <h2 id="ui-update-title">Nova Atualização Disponível!</h2>
+              <button id="btn-update-close" class="icon-btn" type="button" aria-label="Fechar">✕</button>
+            </div>
+            <p id="ui-update-versions" class="studio-pill">v1.0.0 → v1.0.8</p>
+            <p id="ui-update-status" class="tagline">Está disponível uma nova versão do UGH! Resgate.</p>
+            <div id="update-progress-wrap" class="update-progress-wrap hidden">
+              <div class="update-progress-track">
+                <div id="update-progress-fill" class="update-progress-fill"></div>
+              </div>
+              <span id="update-progress-pct" class="mono">0%</span>
+            </div>
+            <div class="cta-row">
+              <button id="btn-update-install" class="btn-primary" type="button">Atualizar Agora</button>
+              <button id="btn-update-later" class="btn-secondary" type="button">Mais Tarde</button>
             </div>
           </div>
         </section>

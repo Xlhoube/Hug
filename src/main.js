@@ -4,7 +4,7 @@ import { LEVELS, findLevelByPassword } from './levels.js';
 import { GameEngine } from './game.js';
 import { GameRenderer } from './renderer.js';
 import { ThreeRenderer } from './renderer3d.js';
-import { checkForAppUpdate } from './updater.js';
+import { checkForAppUpdate, getEffectiveAppVersion, installAppUpdate } from './updater.js';
 import { CoopNetworkManager, applyStateSnapshot } from './network.js';
 
 const canvas3d = document.getElementById('game-canvas-3d');
@@ -84,7 +84,28 @@ const ui = {
   btnCrt: document.getElementById('btn-crt'),
   btnTouchToggle: document.getElementById('btn-touch-toggle'),
   btnLang: document.getElementById('btn-lang'),
+  btnReplayIntro: document.getElementById('btn-replay-intro'),
   btnUpdateCheck: document.getElementById('btn-update-check'),
+
+  overlayIntro: document.getElementById('overlay-intro'),
+  introVideo: document.getElementById('intro-video'),
+  introFallback: document.getElementById('intro-fallback'),
+  introFallbackBros: document.getElementById('intro-fallback-bros'),
+  introFallbackUgh: document.getElementById('intro-fallback-ugh'),
+  introStagePill: document.getElementById('intro-stage-pill'),
+  btnIntroSound: document.getElementById('btn-intro-sound'),
+  btnSkipIntro: document.getElementById('btn-skip-intro'),
+
+  overlayUpdate: document.getElementById('overlay-update'),
+  btnUpdateClose: document.getElementById('btn-update-close'),
+  uiUpdateTitle: document.getElementById('ui-update-title'),
+  uiUpdateVersions: document.getElementById('ui-update-versions'),
+  uiUpdateStatus: document.getElementById('ui-update-status'),
+  updateProgressWrap: document.getElementById('update-progress-wrap'),
+  updateProgressFill: document.getElementById('update-progress-fill'),
+  updateProgressPct: document.getElementById('update-progress-pct'),
+  btnUpdateInstall: document.getElementById('btn-update-install'),
+  btnUpdateLater: document.getElementById('btn-update-later'),
 
   uiLockedHint: document.getElementById('ui-locked-hint'),
   levelsGrid: document.getElementById('levels-grid'),
@@ -326,11 +347,20 @@ function renderLevelsGrid() {
     btn.disabled = !unlocked;
     const name = engine.lang === 'en' ? lvl.nameEn : lvl.namePt;
     const starsStr = unlocked ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '🔒';
-    btn.innerHTML = `
-      <span class="level-card-num">${engine.t('levelLabel')} ${lvl.id}</span>
-      <span class="level-card-name">${name}</span>
-      <span class="level-card-stars">${starsStr}</span>
-    `;
+
+    const numSpan = document.createElement('span');
+    numSpan.className = 'level-card-num';
+    numSpan.textContent = `${engine.t('levelLabel')} ${lvl.id}`;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'level-card-name';
+    nameSpan.textContent = name;
+
+    const starsSpan = document.createElement('span');
+    starsSpan.className = 'level-card-stars';
+    starsSpan.textContent = starsStr;
+
+    btn.append(numSpan, nameSpan, starsSpan);
     btn.addEventListener('click', () => {
       audio.unlock();
       audio.playUiClick();
@@ -707,35 +737,328 @@ ui.btnLang.addEventListener('click', () => {
   applyLocalization();
 });
 
+let effectiveAppVersion = APP_VERSION;
 let latestUpdateInfo = null;
-async function runUpdateCheck(manual = false) {
-  if (!ui.btnUpdateCheck) return;
-  const isEn = engine.lang === 'en';
-  if (manual) {
-    ui.btnUpdateCheck.textContent = isEn ? 'Checking...' : 'A verificar...';
+let lastUpdateCheckAt = 0;
+let updateCheckInFlight = false;
+let pendingUpdateModal = false;
+let updatePromptDismissed = false;
+
+// Remotion Cinematic Intro Player (Bros99StudioIntro + UghGameIntro)
+let introActive = false;
+let introFallbackTimers = [];
+let introHideTimer = null;
+
+function clearIntroTimers() {
+  for (const t of introFallbackTimers) clearTimeout(t);
+  introFallbackTimers = [];
+  if (introHideTimer) {
+    clearTimeout(introHideTimer);
+    introHideTimer = null;
   }
-  const res = await checkForAppUpdate(APP_VERSION);
-  latestUpdateInfo = res;
-  if (res.status === 'update_available') {
-    ui.btnUpdateCheck.textContent = isEn
-      ? `Update APK (v${res.latestVersion})`
-      : `Atualizar APK (v${res.latestVersion})`;
-    ui.btnUpdateCheck.classList.add('active-toggle');
-    showBanner(
-      isEn
-        ? `New version v${res.latestVersion} available! Open Menu to update.`
-        : `Nova versão v${res.latestVersion} disponível! Abre o Menu para atualizar.`,
-      6.5
-    );
-  } else if (res.status === 'up_to_date') {
-    ui.btnUpdateCheck.textContent = isEn
-      ? `Up to date (v${APP_VERSION})`
-      : `Atualizado (v${APP_VERSION})`;
-    ui.btnUpdateCheck.classList.remove('active-toggle');
-  } else {
-    ui.btnUpdateCheck.textContent = isEn
-      ? `Updates (v${APP_VERSION})`
-      : `Atualizações (v${APP_VERSION})`;
+}
+
+function finishIntro() {
+  if (!introActive) return;
+  introActive = false;
+  clearIntroTimers();
+  if (ui.introVideo) {
+    try {
+      ui.introVideo.pause();
+    } catch {
+      // ignore pause errors
+    }
+  }
+  if (ui.overlayIntro) {
+    ui.overlayIntro.classList.add('fade-out');
+    introHideTimer = setTimeout(() => {
+      ui.overlayIntro.classList.add('hidden');
+      ui.overlayIntro.classList.remove('fade-out');
+    }, 360);
+  }
+  if (pendingUpdateModal && latestUpdateInfo && latestUpdateInfo.status === 'update_available') {
+    pendingUpdateModal = false;
+    openUpdateModal(latestUpdateInfo);
+  }
+}
+
+function startFallbackIntro() {
+  if (!ui.introFallback || !ui.introFallbackBros || !ui.introFallbackUgh) {
+    finishIntro();
+    return;
+  }
+  if (ui.introVideo) ui.introVideo.classList.add('hidden');
+  ui.introFallback.classList.remove('hidden');
+  ui.introFallbackBros.classList.remove('hidden');
+  ui.introFallbackUgh.classList.add('hidden');
+  if (ui.introStagePill) ui.introStagePill.textContent = 'BROS99 STUDIOS';
+
+  introFallbackTimers.push(
+    setTimeout(() => {
+      if (!introActive) return;
+      ui.introFallbackBros.classList.add('hidden');
+      ui.introFallbackUgh.classList.remove('hidden');
+      if (ui.introStagePill) ui.introStagePill.textContent = 'UGH! RESGATE PRÉ-HISTÓRICO';
+    }, 2800)
+  );
+  introFallbackTimers.push(
+    setTimeout(() => {
+      finishIntro();
+    }, 6000)
+  );
+}
+
+function playIntroSequence() {
+  if (!ui.overlayIntro) return;
+  clearIntroTimers();
+  introActive = true;
+  ui.overlayIntro.classList.remove('hidden', 'fade-out');
+  if (ui.introStagePill) ui.introStagePill.textContent = 'BROS99 STUDIOS';
+
+  const video = ui.introVideo;
+  if (!video) {
+    startFallbackIntro();
+    return;
+  }
+
+  if (ui.introFallback) ui.introFallback.classList.add('hidden');
+  video.classList.remove('hidden');
+  video.muted = true;
+  video.currentTime = 0;
+  if (ui.btnIntroSound) ui.btnIntroSound.textContent = '🔇 Som';
+
+  const sources = ['./intro.mp4', './public/intro.mp4'];
+  let srcIdx = 0;
+
+  const onError = () => {
+    srcIdx++;
+    if (srcIdx < sources.length) {
+      video.src = sources[srcIdx];
+      video.load();
+      video.play().catch(startFallbackIntro);
+    } else {
+      startFallbackIntro();
+    }
+  };
+
+  video.onended = () => finishIntro();
+  video.onerror = onError;
+  video.ontimeupdate = () => {
+    if (!ui.introStagePill) return;
+    ui.introStagePill.textContent =
+      video.currentTime >= 3.0 ? 'UGH! RESGATE PRÉ-HISTÓRICO' : 'BROS99 STUDIOS';
+  };
+
+  video.src = sources[0];
+  video.load();
+  const playPromise = video.play();
+  if (playPromise && typeof playPromise.catch === 'function') {
+    playPromise.catch(() => {
+      startFallbackIntro();
+    });
+  }
+}
+
+if (ui.btnSkipIntro) {
+  ui.btnSkipIntro.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
+    finishIntro();
+  });
+}
+
+if (ui.btnIntroSound && ui.introVideo) {
+  ui.btnIntroSound.addEventListener('click', () => {
+    audio.unlock();
+    ui.introVideo.muted = !ui.introVideo.muted;
+    ui.btnIntroSound.textContent = ui.introVideo.muted ? '🔇 Som' : '🔊 Som';
+  });
+}
+
+if (ui.btnReplayIntro) {
+  ui.btnReplayIntro.addEventListener('click', () => {
+    audio.unlock();
+    audio.playUiClick();
+    menuOpen = false;
+    ui.overlayMenu.classList.add('hidden');
+    playIntroSequence();
+  });
+}
+
+function openUpdateModal(info) {
+  if (!ui.overlayUpdate || !info) return;
+  const isEn = engine.lang === 'en';
+  if (ui.uiUpdateTitle) {
+    ui.uiUpdateTitle.textContent = isEn ? 'New Update Available!' : 'Nova Atualização Disponível!';
+  }
+  if (ui.uiUpdateVersions) {
+    ui.uiUpdateVersions.textContent = `v${effectiveAppVersion} → v${info.latestVersion}`;
+  }
+  if (ui.uiUpdateStatus) {
+    ui.uiUpdateStatus.textContent = isEn
+      ? `Version v${info.latestVersion} is ready to download and install.`
+      : `A versão v${info.latestVersion} está pronta para descarregar e instalar.`;
+  }
+  if (ui.updateProgressWrap) ui.updateProgressWrap.classList.add('hidden');
+  if (ui.updateProgressFill) ui.updateProgressFill.style.width = '0%';
+  if (ui.updateProgressPct) ui.updateProgressPct.textContent = '0%';
+  if (ui.btnUpdateInstall) {
+    ui.btnUpdateInstall.disabled = false;
+    ui.btnUpdateInstall.textContent = isEn ? 'Update Now' : 'Atualizar Agora';
+  }
+  if (ui.btnUpdateLater) {
+    ui.btnUpdateLater.textContent = isEn ? 'Later' : 'Mais Tarde';
+  }
+  ui.overlayUpdate.classList.remove('hidden');
+}
+
+function closeUpdateModal() {
+  if (!ui.overlayUpdate) return;
+  ui.overlayUpdate.classList.add('hidden');
+}
+
+if (ui.btnUpdateClose) {
+  ui.btnUpdateClose.addEventListener('click', () => {
+    audio.playUiClick();
+    updatePromptDismissed = true;
+    closeUpdateModal();
+  });
+}
+
+if (ui.btnUpdateLater) {
+  ui.btnUpdateLater.addEventListener('click', () => {
+    audio.playUiClick();
+    updatePromptDismissed = true;
+    closeUpdateModal();
+  });
+}
+
+if (ui.btnUpdateInstall) {
+  ui.btnUpdateInstall.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playUiClick();
+    if (!latestUpdateInfo || latestUpdateInfo.status !== 'update_available') return;
+    const isEn = engine.lang === 'en';
+    ui.btnUpdateInstall.disabled = true;
+    ui.btnUpdateInstall.textContent = isEn ? 'Downloading...' : 'A descarregar...';
+    if (ui.updateProgressWrap) ui.updateProgressWrap.classList.remove('hidden');
+    if (ui.uiUpdateStatus) {
+      ui.uiUpdateStatus.textContent = isEn
+        ? 'Downloading update package...'
+        : 'A descarregar o pacote de atualização...';
+    }
+    try {
+      const result = await installAppUpdate(latestUpdateInfo, (ev) => {
+        const pct = Math.max(0, Math.min(100, Number(ev?.percent) || 0));
+        if (ui.updateProgressFill) ui.updateProgressFill.style.width = `${pct}%`;
+        if (ui.updateProgressPct) ui.updateProgressPct.textContent = `${pct}%`;
+      });
+      if (result.status === 'permission_required') {
+        ui.btnUpdateInstall.disabled = false;
+        ui.btnUpdateInstall.textContent = isEn ? 'Try Again' : 'Tentar Novamente';
+        if (ui.uiUpdateStatus) {
+          ui.uiUpdateStatus.textContent = isEn
+            ? 'Allow "Install unknown apps" in Android Settings, then tap Try Again.'
+            : 'Autoriza "Instalar apps desconhecidas" nas Definições do Android e toca em Tentar Novamente.';
+        }
+        return;
+      }
+      if (result.status === 'installing') {
+        if (ui.updateProgressFill) ui.updateProgressFill.style.width = '100%';
+        if (ui.updateProgressPct) ui.updateProgressPct.textContent = '100%';
+        if (ui.uiUpdateStatus) {
+          ui.uiUpdateStatus.textContent = isEn
+            ? 'Installer opened! Confirm the update on screen.'
+            : 'Instalador aberto! Confirma a atualização no ecrã.';
+        }
+        ui.btnUpdateInstall.disabled = false;
+        ui.btnUpdateInstall.textContent = isEn ? 'Reopen Installer' : 'Reabrir Instalador';
+      } else {
+        closeUpdateModal();
+      }
+    } catch (err) {
+      ui.btnUpdateInstall.disabled = false;
+      ui.btnUpdateInstall.textContent = isEn ? 'Retry Update' : 'Tentar Novamente';
+      if (ui.uiUpdateStatus) {
+        ui.uiUpdateStatus.textContent = isEn
+          ? `Update failed: ${err?.message || 'unknown error'}`
+          : `Falha ao atualizar: ${err?.message || 'erro desconhecido'}`;
+      }
+    }
+  });
+}
+
+async function runUpdateCheck(manual = false) {
+  if (!ui.btnUpdateCheck || updateCheckInFlight) return;
+  updateCheckInFlight = true;
+  lastUpdateCheckAt = Date.now();
+  const isEn = engine.lang === 'en';
+  try {
+    effectiveAppVersion = await getEffectiveAppVersion(APP_VERSION);
+    if (manual) {
+      ui.btnUpdateCheck.textContent = isEn ? 'Checking...' : 'A verificar...';
+    }
+    const res = await checkForAppUpdate(effectiveAppVersion);
+    latestUpdateInfo = res;
+    if (res.status === 'update_available') {
+      ui.btnUpdateCheck.textContent = isEn
+        ? `Update APK (v${res.latestVersion})`
+        : `Atualizar APK (v${res.latestVersion})`;
+      ui.btnUpdateCheck.classList.add('active-toggle');
+      if (manual) {
+        openUpdateModal(res);
+      } else if (!updatePromptDismissed) {
+        if (introActive) {
+          pendingUpdateModal = true;
+        } else {
+          openUpdateModal(res);
+        }
+      }
+    } else if (res.status === 'up_to_date') {
+      ui.btnUpdateCheck.textContent = isEn
+        ? `Up to date (v${effectiveAppVersion})`
+        : `Atualizado (v${effectiveAppVersion})`;
+      ui.btnUpdateCheck.classList.remove('active-toggle');
+      if (manual) {
+        showBanner(
+          isEn
+            ? `You already have the latest version (v${effectiveAppVersion}).`
+            : `Já tens a versão mais recente (v${effectiveAppVersion}).`,
+          4.0
+        );
+      }
+    } else if (res.status === 'private_or_not_found') {
+      ui.btnUpdateCheck.textContent = isEn
+        ? `Updates: Repo Private (v${effectiveAppVersion})`
+        : `Atualizações: Repo Privado (v${effectiveAppVersion})`;
+      ui.btnUpdateCheck.classList.remove('active-toggle');
+      if (manual) {
+        showBanner(
+          isEn
+            ? 'GitHub returned HTTP 404 (private repository). Make releases public to enable auto-updates.'
+            : 'GitHub devolveu HTTP 404 (repositório privado). Torna as releases públicas para ativar atualizações.',
+          6.5
+        );
+      }
+    } else if (res.status === 'rate_limited' || res.status === 'error') {
+      ui.btnUpdateCheck.textContent = isEn
+        ? `Updates HTTP ${res.httpStatus} (v${effectiveAppVersion})`
+        : `Atualizações HTTP ${res.httpStatus} (v${effectiveAppVersion})`;
+      if (manual) {
+        showBanner(
+          isEn
+            ? `Could not check updates (HTTP ${res.httpStatus}).`
+            : `Não foi possível verificar atualizações (HTTP ${res.httpStatus}).`,
+          5.0
+        );
+      }
+    } else {
+      ui.btnUpdateCheck.textContent = isEn
+        ? `Updates Offline (v${effectiveAppVersion})`
+        : `Atualizações Offline (v${effectiveAppVersion})`;
+    }
+  } finally {
+    updateCheckInFlight = false;
   }
 }
 
@@ -743,13 +1066,14 @@ if (ui.btnUpdateCheck) {
   ui.btnUpdateCheck.addEventListener('click', () => {
     audio.unlock();
     audio.playUiClick();
-    if (latestUpdateInfo && latestUpdateInfo.status === 'update_available' && latestUpdateInfo.downloadUrl) {
-      window.open(latestUpdateInfo.downloadUrl, '_blank', 'noopener,noreferrer');
+    if (latestUpdateInfo && latestUpdateInfo.status === 'update_available') {
+      openUpdateModal(latestUpdateInfo);
       return;
     }
     runUpdateCheck(true);
   });
-  setTimeout(() => runUpdateCheck(false), 1800);
+  setTimeout(() => runUpdateCheck(false), 1200);
+  window.addEventListener('online', () => runUpdateCheck(false));
 }
 
 ui.passwordForm.addEventListener('submit', (e) => {
@@ -814,6 +1138,13 @@ window.addEventListener(
 // Keyboard handling
 window.addEventListener('keydown', (e) => {
   audio.unlock();
+  if (introActive) {
+    if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      finishIntro();
+    }
+    return;
+  }
   if (document.activeElement === ui.passwordInput) return;
 
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
@@ -880,6 +1211,8 @@ document.addEventListener('visibilitychange', () => {
     if (engine.state === 'playing') {
       openUnifiedMenu('options');
     }
+  } else if (Date.now() - lastUpdateCheckAt > 5 * 60 * 1000) {
+    runUpdateCheck(false);
   }
 });
 
@@ -1049,4 +1382,5 @@ function frame(ts) {
 
 applyLocalization();
 syncOverlays();
+playIntroSequence();
 requestAnimationFrame(frame);

@@ -414,24 +414,82 @@ test('Bundled dist/ugh-remake.html inlines Three.js with zero external CDN URLs'
   assert.ok(!/<link[^>]+href=["']https?:\/\//i.test(html), 'Must not reference external stylesheet CDN');
 });
 
-test('Auto-updater compares semver tags and resolves APK download URL', async () => {
-  const { isNewerVersion, checkForAppUpdate } = await import('../src/updater.js');
+test('Auto-updater compares semver tags, validates download hosts, and resolves APK download URL', async () => {
+  const { isNewerVersion, isAllowedDownloadUrl, checkForAppUpdate } = await import('../src/updater.js');
   assert.equal(isNewerVersion('v1.0.1', '1.0.0'), true);
   assert.equal(isNewerVersion('v1.0.0', '1.0.0'), false);
   assert.equal(isNewerVersion('v2.0.0', '1.9.9'), true);
+
+  assert.equal(isAllowedDownloadUrl('https://github.com/Xlhoube/Hug/releases/download/v1.0.5/ugh-remake-release.apk'), true);
+  assert.equal(isAllowedDownloadUrl('https://objects.githubusercontent.com/github-production-release-asset-123/app.apk'), true);
+  assert.equal(isAllowedDownloadUrl('http://github.com/Xlhoube/Hug/releases/download/v1.0.5/app.apk'), false);
+  assert.equal(isAllowedDownloadUrl('https://evil.example.com/ugh.apk'), false);
 
   const mockFetch = async () => ({
     ok: true,
     json: async () => ({
       tag_name: 'v1.0.5',
       html_url: 'https://github.com/Xlhoube/Hug/releases/tag/v1.0.5',
-      assets: [{ name: 'ugh-remake-release.apk', browser_download_url: 'https://example.com/ugh.apk' }]
+      assets: [
+        {
+          name: 'ugh-remake-release.apk',
+          browser_download_url: 'https://github.com/Xlhoube/Hug/releases/download/v1.0.5/ugh-remake-release.apk',
+          digest: 'sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+        }
+      ]
     })
   });
   const res = await checkForAppUpdate('1.0.0', mockFetch);
   assert.equal(res.status, 'update_available');
   assert.equal(res.latestVersion, '1.0.5');
-  assert.equal(res.downloadUrl, 'https://example.com/ugh.apk');
+  assert.equal(res.downloadUrl, 'https://github.com/Xlhoube/Hug/releases/download/v1.0.5/ugh-remake-release.apk');
+  assert.equal(res.isDirectApk, true);
+  assert.equal(res.sha256, '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef');
+
+  // Untrusted asset URL falls back to safe releaseUrl
+  const untrustedFetch = async () => ({
+    ok: true,
+    json: async () => ({
+      tag_name: 'v1.0.6',
+      html_url: 'https://github.com/Xlhoube/Hug/releases/tag/v1.0.6',
+      assets: [{ name: 'ugh.apk', browser_download_url: 'https://evil.example.com/ugh.apk' }]
+    })
+  });
+  const untrustedRes = await checkForAppUpdate('1.0.0', untrustedFetch);
+  assert.equal(untrustedRes.isDirectApk, false);
+  assert.equal(untrustedRes.downloadUrl, 'https://github.com/Xlhoube/Hug/releases/tag/v1.0.6');
+
+  // HTTP 404 maps to private_or_not_found
+  const notFoundRes = await checkForAppUpdate('1.0.0', async () => ({ ok: false, status: 404 }));
+  assert.equal(notFoundRes.status, 'private_or_not_found');
+  assert.equal(notFoundRes.httpStatus, 404);
+});
+
+test('Remotion intro and update modal are wired into index.html and bundled outputs', () => {
+  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  assert.ok(html.includes('id="overlay-intro"'), 'index.html must include #overlay-intro');
+  assert.ok(html.includes('id="intro-video"'), 'index.html must include #intro-video');
+  assert.ok(html.includes('id="btn-skip-intro"'), 'index.html must include #btn-skip-intro');
+  assert.ok(html.includes('id="overlay-update"'), 'index.html must include #overlay-update');
+  assert.ok(html.includes('12 Níveis'), 'index.html must advertise 12 Níveis');
+
+  assert.ok(fs.existsSync(path.resolve('dist', 'intro.mp4')), 'dist/intro.mp4 must exist after bundle');
+  assert.ok(fs.existsSync(path.resolve('www', 'intro.mp4')), 'www/intro.mp4 must exist for Capacitor Android APK');
+});
+
+test('Android native AppUpdater plugin and manifest permissions are configured', () => {
+  const manifest = fs.readFileSync(path.resolve('android', 'app', 'src', 'main', 'AndroidManifest.xml'), 'utf8');
+  assert.ok(manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'), 'AndroidManifest must request REQUEST_INSTALL_PACKAGES');
+  assert.ok(manifest.includes('android:allowBackup="false"'), 'AndroidManifest must disable allowBackup');
+
+  const pluginPath = path.resolve('android', 'app', 'src', 'main', 'java', 'com', 'xlhoube', 'ugh', 'AppUpdaterPlugin.java');
+  assert.ok(fs.existsSync(pluginPath), 'AppUpdaterPlugin.java must exist');
+
+  const mainActivity = fs.readFileSync(
+    path.resolve('android', 'app', 'src', 'main', 'java', 'com', 'xlhoube', 'ugh', 'MainActivity.java'),
+    'utf8'
+  );
+  assert.ok(mainActivity.includes('registerPlugin(AppUpdaterPlugin.class)'), 'MainActivity must register AppUpdaterPlugin');
 });
 
 test('Special left-to-right village expedition levels scroll cameraX horizontally beyond WORLD_W', () => {
@@ -455,7 +513,7 @@ test('Special left-to-right village expedition levels scroll cameraX horizontall
   assert.ok(engine.cameraX > 300, `Expected cameraX > 300 while scrolling right, got ${engine.cameraX}`);
 });
 
-test('Co-op network module encodes/decodes input bitmasks, WebRTC signals, and state snapshots', async () => {
+test('Co-op network module encodes/decodes input bitmasks, WebRTC signals, rejects invalid payloads, and syncs snapshots', async () => {
   const {
     encodeInputMask,
     decodeInputMask,
@@ -473,6 +531,11 @@ test('Co-op network module encodes/decodes input bitmasks, WebRTC signals, and s
   const unpacked = unpackSignal(packed);
   assert.equal(unpacked.type, 'offer');
   assert.ok(unpacked.sdp.includes('127.0.0.1'));
+
+  assert.throws(() => packSignal({ type: 'evil', sdp: 'v=0' }), /Invalid signal descriptor/);
+  assert.throws(() => packSignal({ type: 'offer', sdp: 'x'.repeat(70000) }), /too large/);
+  const badTypeB64 = Buffer.from(JSON.stringify({ t: 'pranswer', s: 'v=0' }), 'utf8').toString('base64');
+  assert.throws(() => unpackSignal(badTypeB64), /Invalid signal payload/);
 
   const hostEngine = new GameEngine({ storage: null });
   hostEngine.startGame(1, 2);

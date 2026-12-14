@@ -43,6 +43,17 @@ export async function buildBundle() {
   fs.mkdirSync(wwwDir, { recursive: true });
   fs.writeFileSync(path.join(wwwDir, 'index.html'), bundledHtml, 'utf8');
 
+  const introSrc = path.join(rootDir, 'public', 'intro.mp4');
+  if (fs.existsSync(introSrc)) {
+    fs.copyFileSync(introSrc, path.join(distDir, 'intro.mp4'));
+    fs.copyFileSync(introSrc, path.join(wwwDir, 'intro.mp4'));
+  }
+
+  const iconSrc = path.join(rootDir, 'public', 'icon-512.png');
+  if (fs.existsSync(iconSrc)) {
+    fs.copyFileSync(iconSrc, path.join(wwwDir, 'icon-512.png'));
+  }
+
   return { bundleJsPath, outPath, combinedJs, bundledHtml };
 }
 

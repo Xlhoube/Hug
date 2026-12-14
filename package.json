@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "node scripts/serve.mjs",
     "test": "node --test tests/game.test.mjs",
-    "bundle": "node scripts/bundle.mjs"
+    "bundle": "node scripts/bundle.mjs",
+    "remotion:studio": "remotion studio remotion/index.ts",
+    "remotion:render:bros99": "remotion render remotion/index.ts Bros99StudioIntro public/bros99-intro.mp4",
+    "remotion:render:ugh": "remotion render remotion/index.ts UghGameIntro public/ugh-intro.mp4",
+    "remotion:render": "remotion render remotion/index.ts FullIntro public/intro.mp4"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -14,7 +18,7 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
-    "@capacitor/cli": "^8.7.1",
+    "@capacitor/cli": "^9.2.0",
     "@remotion/cli": "^4.0.550",
     "esbuild": "^0.28.2",
     "react": "^19.3.1",

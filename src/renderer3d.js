@@ -167,6 +167,9 @@ export class ThreeRenderer {
 
     this.currentLevelKey = '';
     this.biome = BIOMES.dawn;
+    this.sunDir = null;
+    this.cloudMinX = -62;
+    this.cloudMaxX = 62;
     this.skyMat = null;
     this.waterSurfaceMat = null;
     this.waterGroup = null;
@@ -309,13 +312,16 @@ export class ThreeRenderer {
     const aspect = width / Math.max(1, height);
     const halfFovRad = (18 * Math.PI) / 180;
     const tanHalfFov = Math.tan(halfFovRad);
-    // Keep the scene close, crisp, and playable on portrait phones; horizontal follow-cam pans smoothly across the valley
-    const zForHeight = 33.5 / tanHalfFov;
-    const zForWidth = 51.0 / (tanHalfFov * Math.max(0.25, aspect));
-    this.camZ = aspect < 1.15
-      ? clamp(Math.max(zForHeight, 138), 104, 148)
-      : clamp(Math.max(zForHeight, zForWidth), 104, 155);
-    this.visibleHalfW = this.camZ * tanHalfFov * aspect;
+    // Keep the 3D scene close, vivid, and immersive on both portrait phones and widescreen desktops
+    if (aspect < 1.0) {
+      this.camZ = clamp(27.5 / tanHalfFov, 74, 88);
+    } else {
+      const zFitW = 47.5 / (tanHalfFov * Math.max(0.5, aspect));
+      const zFitH = 28.5 / tanHalfFov;
+      this.camZ = clamp(Math.min(zFitH, zFitW), 68, 92);
+    }
+    this.visibleHalfH = this.camZ * tanHalfFov;
+    this.visibleHalfW = this.visibleHalfH * aspect;
 
     if (this.camera) {
       this.camera.aspect = aspect;
@@ -362,9 +368,14 @@ export class ThreeRenderer {
     this.biome = biome;
     this.currentLevelKey = `${level.id}:${level.biome}`;
 
+    const worldW = level.worldWidth || WORLD_W;
+    const worldWidth3D = worldW * SCALE;
+    const worldCenter3D = to3DX(worldW * 0.5);
+    const span3D = Math.max(220, worldWidth3D + 160);
+
     const fogColor = rgbaToColor(biome.skyBot);
     this.scene.background = fogColor;
-    this.scene.fog = new FogExp2(fogColor.getHex(), 0.0009);
+    this.scene.fog = new FogExp2(fogColor.getHex(), 0.00055);
 
     // 1. Lighting
     const hemi = new HemisphereLight(biome.skyMid, biome.cliffBg, 1.05);
@@ -381,7 +392,9 @@ export class ThreeRenderer {
     sunDir.shadow.camera.near = 5;
     sunDir.shadow.camera.far = 140;
     sunDir.shadow.bias = -0.0008;
+    this.sunDir = sunDir;
     this.levelGroup.add(sunDir);
+    this.levelGroup.add(sunDir.target);
 
     const waterFill = new DirectionalLight('#6ee7f5', 0.45);
     waterFill.position.set(-22, -26, 28);
@@ -423,8 +436,8 @@ export class ThreeRenderer {
       `,
       depthWrite: false
     });
-    const skyPlane = new Mesh(new PlaneGeometry(820, 640), this.skyMat);
-    skyPlane.position.set(0, 0, -110);
+    const skyPlane = new Mesh(new PlaneGeometry(Math.max(820, worldWidth3D + 600), 640), this.skyMat);
+    skyPlane.position.set(worldCenter3D, 0, -110);
     this.levelGroup.add(skyPlane);
 
     // 3. Sun sphere + glow ring
@@ -457,7 +470,11 @@ export class ThreeRenderer {
       transparent: true,
       opacity: 0.86
     });
-    for (let i = 0; i < 6; i++) {
+    this.cloudMinX = to3DX(0) - 20;
+    this.cloudMaxX = to3DX(worldW) + 20;
+    const cloudSpan = this.cloudMaxX - this.cloudMinX;
+    const cloudCount = Math.max(6, Math.round(worldWidth3D / 16));
+    for (let i = 0; i < cloudCount; i++) {
       const cGroup = new Group();
       const s = 0.75 + (i % 3) * 0.28;
       const offsets = [
@@ -471,14 +488,14 @@ export class ThreeRenderer {
         puff.position.set(ox * s, oy * s, oz * s);
         cGroup.add(puff);
       }
-      cGroup.position.set(-46 + i * 19, 14 + (i % 3) * 4.5, -24 - (i % 3) * 6);
+      cGroup.position.set(this.cloudMinX + (i / cloudCount) * cloudSpan, 14 + (i % 3) * 4.5, -24 - (i % 3) * 6);
       cGroup.userData.speed = 0.65 + (i % 4) * 0.22;
       cGroup.userData.baseY = cGroup.position.y;
       this.clouds.push(cGroup);
       this.levelGroup.add(cGroup);
     }
 
-    // 5. Layered 3D Mountains
+    // 5. Layered 3D Mountains (tiled across full worldWidth for expedition levels)
     const farMtMat = new MeshStandardMaterial({ color: biome.mountFar, roughness: 0.95, flatShading: true });
     const midMtMat = new MeshStandardMaterial({ color: biome.mountMid, roughness: 0.92, flatShading: true });
 
@@ -489,23 +506,24 @@ export class ThreeRenderer {
       [27, -1, 21, 36, 5],
       [44, 1, 20, 34, 6]
     ];
-    for (const [mx, my, mr, mh, segs] of farSpecs) {
-      const cone = new Mesh(new ConeGeometry(mr, mh, segs), farMtMat);
-      cone.position.set(mx, my - 10, -56);
-      this.levelGroup.add(cone);
-    }
-
     const midSpecs = [
       [-36, -6, 17, 26, 6],
       [-10, -4, 19, 30, 6],
       [15, -5, 18, 28, 7],
       [38, -7, 17, 25, 5]
     ];
-    for (const [mx, my, mr, mh, segs] of midSpecs) {
-      const cone = new Mesh(new ConeGeometry(mr, mh, segs), midMtMat);
-      cone.position.set(mx, my - 12, -32);
-      cone.receiveShadow = true;
-      this.levelGroup.add(cone);
+    for (let tileX = 0; tileX < worldWidth3D; tileX += 96) {
+      for (const [mx, my, mr, mh, segs] of farSpecs) {
+        const cone = new Mesh(new ConeGeometry(mr, mh, segs), farMtMat);
+        cone.position.set(mx + tileX, my - 10, -56);
+        this.levelGroup.add(cone);
+      }
+      for (const [mx, my, mr, mh, segs] of midSpecs) {
+        const cone = new Mesh(new ConeGeometry(mr, mh, segs), midMtMat);
+        cone.position.set(mx + tileX, my - 12, -32);
+        cone.receiveShadow = true;
+        this.levelGroup.add(cone);
+      }
     }
 
     if (level.biome === 'volcano' || level.biome === 'deluge') {
@@ -529,7 +547,6 @@ export class ThreeRenderer {
       roughness: 0.92,
       flatShading: true
     });
-    const worldW = level.worldWidth || WORLD_W;
     const leftCliffX = to3DX(0) - 2.2;
     const rightCliffX = to3DX(worldW) + 2.2;
     for (const [side, cliffX] of [[-1, leftCliffX], [1, rightCliffX]]) {
@@ -891,12 +908,12 @@ export class ThreeRenderer {
       `
     });
 
-    const surface = new Mesh(new PlaneGeometry(220, 26, 56, 10), this.waterSurfaceMat);
+    const surface = new Mesh(new PlaneGeometry(span3D, 26, Math.max(56, Math.round(span3D * 0.3)), 10), this.waterSurfaceMat);
     surface.rotation.x = -Math.PI * 0.5;
-    surface.position.set(0, 0, -2);
+    surface.position.set(worldCenter3D, 0, -2);
 
     const waterFrontBody = new Mesh(
-      new PlaneGeometry(220, 120),
+      new PlaneGeometry(span3D, 120),
       new MeshBasicMaterial({
         color: waterBotCol,
         transparent: true,
@@ -904,13 +921,13 @@ export class ThreeRenderer {
         depthWrite: false
       })
     );
-    waterFrontBody.position.set(0, -60, 8.8);
+    waterFrontBody.position.set(worldCenter3D, -60, 8.8);
 
     const frontCrest = new Mesh(
-      new BoxGeometry(220, 0.32, 0.5),
+      new BoxGeometry(span3D, 0.32, 0.5),
       new MeshBasicMaterial({ color: foamCol, transparent: true, opacity: 0.85 })
     );
-    frontCrest.position.set(0, 0.08, 8.85);
+    frontCrest.position.set(worldCenter3D, 0.08, 8.85);
 
     wGroup.add(surface, waterFrontBody, frontCrest);
     this.waterGroup = wGroup;
@@ -1778,7 +1795,7 @@ export class ThreeRenderer {
 
     for (const c of this.clouds) {
       c.position.x += c.userData.speed * dt;
-      if (c.position.x > 62) c.position.x = -62;
+      if (c.position.x > this.cloudMaxX) c.position.x = this.cloudMinX;
       c.position.y = c.userData.baseY + Math.sin(this.animTime * 0.7 + c.position.x * 0.1) * 0.45;
     }
 
@@ -1824,20 +1841,24 @@ export class ThreeRenderer {
   }
 
   _projectTo2D(wx, wy, wz = 0) {
+    const ow = this.overlayWidth || WORLD_W;
+    const oh = this.overlayHeight || WORLD_H;
     this._projVec.set(to3DX(wx), to3DY(wy), wz);
     this._projVec.project(this.camera);
     return {
-      x: (this._projVec.x * 0.5 + 0.5) * WORLD_W,
-      y: (-this._projVec.y * 0.5 + 0.5) * WORLD_H
+      x: (this._projVec.x * 0.5 + 0.5) * ow,
+      y: (-this._projVec.y * 0.5 + 0.5) * oh
     };
   }
 
   _renderOverlay2D(engine) {
     const ctx = this.ctx2d;
     if (!ctx) return;
-    ctx.clearRect(0, 0, WORLD_W, WORLD_H);
+    const ow = this.overlayWidth || WORLD_W;
+    const oh = this.overlayHeight || WORLD_H;
+    ctx.clearRect(0, 0, ow, oh);
 
-    // 1. Golden arrow pointing at delivery destination platforms
+    // 1. Golden arrow pointing at delivery destination platforms (with off-screen edge clamping)
     const targetPads = new Set();
     for (const h of engine.choppers) {
       if (h.alive && h.passenger) targetPads.add(h.passenger.toPad);
@@ -1846,10 +1867,18 @@ export class ThreeRenderer {
       if (!targetPads.has(p.padId)) continue;
       const pt = this._projectTo2D(p.x + p.w - 28, p.y - 46 + Math.sin(this.animTime * 6) * 5, 0);
       ctx.save();
-      ctx.translate(pt.x, pt.y);
       ctx.fillStyle = '#ffe066';
       ctx.strokeStyle = '#3b1e08';
       ctx.lineWidth = 2.5;
+      if (pt.x < 22) {
+        ctx.translate(22, clamp(pt.y, 70, Math.max(70, oh - 90)));
+        ctx.rotate(Math.PI * 0.5);
+      } else if (pt.x > ow - 22) {
+        ctx.translate(ow - 22, clamp(pt.y, 70, Math.max(70, oh - 90)));
+        ctx.rotate(-Math.PI * 0.5);
+      } else {
+        ctx.translate(pt.x, clamp(pt.y, 56, Math.max(56, oh - 84)));
+      }
       ctx.beginPath();
       ctx.moveTo(0, 12);
       ctx.lineTo(-10, -2);
@@ -1875,8 +1904,9 @@ export class ThreeRenderer {
         : p.shoutText || `${engine.lang === 'en' ? 'PAD' : 'PARA'} ${p.toPad}!`;
       const pos = this._projectTo2D(p.x, p.y - 46, 0.6);
       const tw = ctx.measureText(text).width + 18;
-      const bx = clamp(pos.x - tw * 0.5, 8, WORLD_W - tw - 8);
-      const by = clamp(pos.y - 14, 8, WORLD_H - 36);
+      if (pos.x < -tw || pos.x > ow + tw) continue;
+      const bx = clamp(pos.x - tw * 0.5, 8, Math.max(8, ow - tw - 8));
+      const by = clamp(pos.y - 14, 56, Math.max(56, oh - 90));
 
       ctx.save();
       ctx.fillStyle = p.panic ? '#ffe4df' : '#fff8e6';
@@ -1937,9 +1967,9 @@ export class ThreeRenderer {
     }
 
     // 5. Right-edge flood altitude indicator bar
-    const barX = WORLD_W - 14;
-    const barTop = 30;
-    const barBot = WORLD_H - 24;
+    const barX = ow - 14;
+    const barTop = 64;
+    const barBot = Math.max(barTop + 40, oh - 84);
     const barH = barBot - barTop;
     const ratio = clamp((engine.level.initialWaterY - engine.waterY) / Math.max(1, engine.level.initialWaterY - engine.level.maxWaterY), 0, 1);
     ctx.save();
@@ -1968,30 +1998,59 @@ export class ThreeRenderer {
       this._rebuildLevel(engine.level);
     }
 
-    // Camera tracking: smooth horizontal follow-cam on portrait phones & wide expedition levels
-    const p1 = engine.choppers[0];
-    const worldW = engine.level.worldWidth || WORLD_W;
-    const minWorldX = to3DX(0) - 2.5;
-    const maxWorldX = to3DX(worldW) + 2.5;
-    const halfWorldW = (maxWorldX - minWorldX) * 0.5;
-    const visHalfW = this.visibleHalfW || 52;
-    const needsPan = visHalfW < halfWorldW - 0.5;
-
-    let targetCamX = 0;
-    if (needsPan) {
-      const focusX = p1 ? to3DX(p1.x) : to3DX((engine.cameraX || 0) + WORLD_W * 0.5);
-      targetCamX = clamp(focusX, minWorldX + visHalfW, maxWorldX - visHalfW);
+    // Camera tracking: smooth X + Y follow-cam keeping the scene close, vivid, and centered
+    const aliveChoppers = engine.choppers.filter((h) => h.alive);
+    let focusX;
+    let focusY;
+    let focusVx = 0;
+    if (aliveChoppers.length >= 2) {
+      focusX = to3DX((aliveChoppers[0].x + aliveChoppers[1].x) * 0.5);
+      focusY = to3DY((aliveChoppers[0].y + aliveChoppers[1].y) * 0.5);
+      focusVx = (aliveChoppers[0].vx + aliveChoppers[1].vx) * 0.5;
+    } else if (aliveChoppers.length === 1) {
+      focusX = to3DX(aliveChoppers[0].x);
+      focusY = to3DY(aliveChoppers[0].y);
+      focusVx = aliveChoppers[0].vx;
     } else {
-      targetCamX = p1 ? clamp(to3DX(p1.x) * 0.035, -1.5, 1.5) : 0;
+      const p1 = engine.choppers[0];
+      focusX = p1 ? to3DX(p1.x) : to3DX((engine.cameraX || 0) + WORLD_W * 0.5);
+      focusY = p1 ? to3DY(p1.y) : 0;
     }
 
-    const targetCamY = p1 ? clamp(to3DY(p1.y) * 0.025, -0.9, 0.9) : 0;
-    const smooth = Math.min(1, dt * (needsPan ? 7 : 4));
+    const worldW = engine.level.worldWidth || WORLD_W;
+    const minWorldX = to3DX(0) - 1.5;
+    const maxWorldX = to3DX(worldW) + 1.5;
+    const halfWorldW = (maxWorldX - minWorldX) * 0.5;
+    const centerWorldX = (minWorldX + maxWorldX) * 0.5;
+    const visHalfW = this.visibleHalfW || 52;
+    const visHalfH = this.visibleHalfH || 30;
+    const needsPanX = visHalfW < halfWorldW - 0.5;
+    const lookAheadX = clamp(focusVx * 0.015, -3.0, 3.0);
+
+    const targetCamX = needsPanX
+      ? clamp(focusX + lookAheadX, minWorldX + visHalfW, maxWorldX - visHalfW)
+      : centerWorldX + clamp((focusX - centerWorldX) * 0.04, -1.5, 1.5);
+
+    const minWorldY = -30.2;
+    const maxWorldY = 30.2;
+    const halfWorldH = 30.2;
+    const needsPanY = visHalfH < halfWorldH - 0.5;
+    const targetCamY = needsPanY
+      ? clamp(focusY, minWorldY + visHalfH, maxWorldY - visHalfH)
+      : clamp(focusY * 0.05, -1.2, 1.2);
+
+    const smooth = Math.min(1, dt * (needsPanX || needsPanY ? 7 : 5));
     this.camX += (targetCamX - this.camX) * smooth;
     this.camY += (targetCamY - this.camY) * smooth;
-    this.camera.position.set(this.camX, this.camY, this.camZ || 108);
-    this.camera.lookAt(needsPan ? this.camX : this.camX * 0.35, this.camY * 0.35, 0);
+    this.camera.position.set(this.camX, this.camY, this.camZ || 82);
+    this.camera.lookAt(this.camX, this.camY, 0);
     this.camera.updateMatrixWorld();
+
+    if (this.sunDir) {
+      this.sunDir.position.x = this.camX + 28;
+      this.sunDir.target.position.x = this.camX;
+      this.sunDir.target.updateMatrixWorld();
+    }
 
     this._updateEnvironment(engine, dt);
     this._syncDynamicEntities(engine, dt);
