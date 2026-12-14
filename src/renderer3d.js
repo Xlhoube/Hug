@@ -121,8 +121,8 @@ export class ThreeRenderer {
     });
 
     this.scene = new Scene();
-    this.camera = new PerspectiveCamera(36, WORLD_W / WORLD_H, 1, 420);
-    this.camera.position.set(0, 0, 93.5);
+    this.camera = new PerspectiveCamera(36, WORLD_W / WORLD_H, 1, 1000);
+    this.camera.position.set(0, 0, 108);
     this.camera.lookAt(0, 0, 0);
     this.camX = 0;
     this.camY = 0;
@@ -297,8 +297,10 @@ export class ThreeRenderer {
   resize() {
     if (!this.supported || !this.canvas3d) return;
     const parent = this.canvas3d.parentElement;
-    const width = parent && parent.clientWidth > 0 ? parent.clientWidth : WORLD_W;
-    const height = parent && parent.clientHeight > 0 ? parent.clientHeight : WORLD_H;
+    const width = parent && parent.clientWidth > 0 ? parent.clientWidth : (window.innerWidth || WORLD_W);
+    const height = parent && parent.clientHeight > 0 ? parent.clientHeight : (window.innerHeight || WORLD_H);
+    this._lastW = width;
+    this._lastH = height;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     this.renderer.setPixelRatio(dpr);
@@ -307,10 +309,10 @@ export class ThreeRenderer {
     const aspect = width / Math.max(1, height);
     const halfFovRad = (18 * Math.PI) / 180;
     const tanHalfFov = Math.tan(halfFovRad);
-    // Guarantee both full world height (66 units with HUD margin) and width (102 units) fit on screen
-    const zForHeight = 33.5 / tanHalfFov;
-    const zForWidth = 51.5 / (tanHalfFov * Math.max(0.35, aspect));
-    this.camZ = clamp(Math.max(zForHeight, zForWidth), 102, 260);
+    // Fit 100% of world width (-53.5..+53.5) and height (-34.5..+34.5) on any phone/desktop screen
+    const zForHeight = 34.5 / tanHalfFov;
+    const zForWidth = 53.5 / (tanHalfFov * Math.max(0.25, aspect));
+    this.camZ = Math.max(zForHeight, zForWidth);
 
     if (this.camera) {
       this.camera.aspect = aspect;
@@ -418,7 +420,7 @@ export class ThreeRenderer {
       `,
       depthWrite: false
     });
-    const skyPlane = new Mesh(new PlaneGeometry(460, 320), this.skyMat);
+    const skyPlane = new Mesh(new PlaneGeometry(820, 640), this.skyMat);
     skyPlane.position.set(0, 0, -110);
     this.levelGroup.add(skyPlane);
 
@@ -1952,6 +1954,10 @@ export class ThreeRenderer {
 
   render(engine, dt = 1 / 60) {
     if (!this.supported) return;
+    const parent = this.canvas3d && this.canvas3d.parentElement;
+    if (parent && (parent.clientWidth !== this._lastW || parent.clientHeight !== this._lastH)) {
+      this.resize();
+    }
     this.animTime += dt;
 
     const levelKey = `${engine.level.id}:${engine.level.biome}`;
