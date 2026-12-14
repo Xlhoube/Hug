@@ -3,9 +3,9 @@ import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, us
 
 const EMBERS = Array.from({ length: 38 }, (_, i) => ({
   id: i,
-  x: ((i * 61 + 23) % 100) * 12.8,
-  y: ((i * 37 + 17) % 100) * 7.2,
-  size: 2.5 + (i % 4) * 1.4,
+  x: ((i * 61 + 23) % 100) * 9.6,
+  y: ((i * 37 + 17) % 100) * 9.6,
+  size: 2.5 + (i % 4) * 1.3,
   speed: 0.9 + (i % 5) * 0.4,
   color: i % 3 === 0 ? '#ffe484' : i % 3 === 1 ? '#9ae854' : '#6ef2ff'
 }));
@@ -14,16 +14,16 @@ export const UghGameIntro: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  // Smooth cinematic camera pan & push-in
-  const camScale = interpolate(frame, [0, durationInFrames], [1.08, 1.0], {
+  // Smooth cinematic camera pan & push-in kept within cross-aspect safe zone
+  const camScale = interpolate(frame, [0, durationInFrames], [1.06, 1.0], {
     extrapolateRight: 'clamp'
   });
-  const camX = interpolate(frame, [0, durationInFrames], [-22, 12], {
+  const camX = interpolate(frame, [0, durationInFrames], [-12, 8], {
     extrapolateRight: 'clamp'
   });
 
-  // Rising water silhouette + icon entrance (relaxed 7.0s pace)
-  const waterY = interpolate(frame, [0, durationInFrames], [610, 548], { extrapolateRight: 'clamp' });
+  // Rising water silhouette + icon entrance (relaxed 7.0s pace on 960x960 master)
+  const waterY = interpolate(frame, [0, durationInFrames], [735, 665], { extrapolateRight: 'clamp' });
   const titlePop = spring({ frame: frame - 18, fps, config: { damping: 16, stiffness: 52 } });
   const titleOpacity = interpolate(frame, [14, 48], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const glow = interpolate(frame, [28, 150], [6, 44], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
@@ -50,8 +50,8 @@ export const UghGameIntro: React.FC = () => {
           transformOrigin: 'center center'
         }}
       >
-        {/* Prehistoric Sunset Canyon, Rising Water & SVG Particles */}
-        <svg width="1280" height="720" style={{ position: 'absolute', inset: 0 }}>
+        {/* Prehistoric Sunset Canyon, Rising Water & SVG Particles (960x960 master) */}
+        <svg width="960" height="960" style={{ position: 'absolute', inset: 0 }}>
           <defs>
             <radialGradient id="sunHalo" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#fff7c2" stopOpacity="0.95" />
@@ -60,25 +60,25 @@ export const UghGameIntro: React.FC = () => {
             </radialGradient>
           </defs>
 
-          <circle cx="640" cy="310" r={175 + glow * 2.5} fill="url(#sunHalo)" />
-          <polygon points="-40,720 220,310 470,720" fill="#a85c3a" />
-          <polygon points="320,720 640,260 960,720" fill="#8f4a2e" />
-          <polygon points="760,720 1050,330 1340,720" fill="#783c26" />
+          <circle cx="480" cy="410" r={165 + glow * 2.2} fill="url(#sunHalo)" />
+          <polygon points="-40,960 175,465 390,960" fill="#a85c3a" />
+          <polygon points="220,960 480,380 740,960" fill="#8f4a2e" />
+          <polygon points="570,960 790,455 1010,960" fill="#783c26" />
 
           {/* Rising turquoise flood waves */}
-          <rect x="-40" y={waterY} width="1360" height="240" fill="#1e8a9c" opacity="0.88" />
-          <rect x="-40" y={waterY} width="1360" height="10" fill="#c9fbff" opacity="0.78" />
+          <rect x="-40" y={waterY} width="1040" height="360" fill="#1e8a9c" opacity="0.88" />
+          <rect x="-40" y={waterY} width="1040" height="10" fill="#c9fbff" opacity="0.78" />
 
           {/* Floating Prehistoric Embers / Leaves / Water Sparkles */}
           {EMBERS.map((e) => {
-            const ey = (e.y - frame * e.speed * 0.85 + 720) % 720;
-            const ex = e.x + Math.cos(frame * 0.045 + e.id) * 20;
+            const ey = (e.y - frame * e.speed * 0.85 + 960) % 960;
+            const ex = e.x + Math.cos(frame * 0.045 + e.id) * 18;
             const op = 0.3 + 0.6 * Math.abs(Math.sin(frame * 0.05 + e.id));
             return <circle key={e.id} cx={ex} cy={ey} r={e.size} fill={e.color} opacity={op} />;
           })}
         </svg>
 
-        {/* Centered UGH! Game Emblem & Bamboo Pedal-Copter */}
+        {/* Centered UGH! Game Emblem & Title sized for 400x500 cross-aspect safe zone */}
         <AbsoluteFill
           style={{
             justifyContent: 'center',
@@ -90,9 +90,9 @@ export const UghGameIntro: React.FC = () => {
           <div
             style={{
               position: 'relative',
-              width: 248,
-              height: 248,
-              borderRadius: 48,
+              width: 210,
+              height: 210,
+              borderRadius: 42,
               overflow: 'hidden',
               border: '5px solid #ffe08a',
               transform: `translateY(${chopperHover}px) scale(${0.78 + 0.22 * titlePop}) rotate(${iconTilt}deg)`,
@@ -113,8 +113,8 @@ export const UghGameIntro: React.FC = () => {
                 position: 'absolute',
                 top: -40,
                 left: '50%',
-                width: 90,
-                height: 340,
+                width: 80,
+                height: 300,
                 background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent)',
                 transform: `translateX(${iconSheenX}px) rotate(22deg)`,
                 pointerEvents: 'none'
@@ -124,12 +124,12 @@ export const UghGameIntro: React.FC = () => {
 
           <div
             style={{
-              marginTop: 14,
-              transform: `scale(${0.75 + 0.25 * titlePop})`,
+              marginTop: 12,
+              transform: `scale(${0.78 + 0.22 * titlePop})`,
               opacity: titleOpacity,
-              fontSize: 118,
+              fontSize: 96,
               fontWeight: 900,
-              letterSpacing: '0.08em',
+              letterSpacing: '0.07em',
               lineHeight: 0.92,
               background: 'linear-gradient(180deg, #fff6b8 0%, #f8b739 55%, #cf6512 100%)',
               WebkitBackgroundClip: 'text',
@@ -142,11 +142,11 @@ export const UghGameIntro: React.FC = () => {
 
           <div
             style={{
-              marginTop: 10,
+              marginTop: 8,
               opacity: titleOpacity,
-              fontSize: 28,
+              fontSize: 19,
               fontWeight: 900,
-              letterSpacing: '0.28em',
+              letterSpacing: '0.18em',
               color: '#fff6de',
               textTransform: 'uppercase',
               textShadow: '0 3px 8px rgba(32, 16, 6, 0.85)'

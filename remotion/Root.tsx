@@ -24,24 +24,24 @@ export const RemotionRoot: React.FC = () => {
         component={Bros99StudioIntro}
         durationInFrames={180}
         fps={30}
-        width={1280}
-        height={720}
+        width={960}
+        height={960}
       />
       <Composition
         id="UghGameIntro"
         component={UghGameIntro}
         durationInFrames={210}
         fps={30}
-        width={1280}
-        height={720}
+        width={960}
+        height={960}
       />
       <Composition
         id="FullIntro"
         component={FullIntroSequence}
         durationInFrames={390}
         fps={30}
-        width={1280}
-        height={720}
+        width={960}
+        height={960}
       />
     </>
   );

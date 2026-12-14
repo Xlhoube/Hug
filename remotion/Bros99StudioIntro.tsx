@@ -3,9 +3,9 @@ import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } fr
 
 const PARTICLES = Array.from({ length: 34 }, (_, i) => ({
   id: i,
-  x: ((i * 73 + 19) % 100) * 12.8,
-  y: ((i * 47 + 11) % 100) * 7.2,
-  r: 2 + (i % 5) * 1.3,
+  x: ((i * 73 + 19) % 100) * 9.6,
+  y: ((i * 47 + 11) % 100) * 9.6,
+  r: 2 + (i % 5) * 1.2,
   speedY: 0.6 + (i % 4) * 0.45,
   driftX: ((i % 2 === 0 ? 1 : -1) * (0.25 + (i % 3) * 0.2)),
   hue: i % 3 === 0 ? '#ffd86b' : i % 3 === 1 ? '#ff9d42' : '#6be8ff'
@@ -15,11 +15,11 @@ export const Bros99StudioIntro: React.FC = () => {
   const frame = useCurrentFrame();
   const { fps, durationInFrames } = useVideoConfig();
 
-  // Smooth camera zoom & subtle drift
-  const camScale = interpolate(frame, [0, durationInFrames], [1.0, 1.1], {
+  // Smooth camera zoom & subtle drift kept inside portrait/landscape safe zone
+  const camScale = interpolate(frame, [0, durationInFrames], [1.0, 1.07], {
     extrapolateRight: 'clamp'
   });
-  const camY = interpolate(frame, [0, durationInFrames], [14, -10], {
+  const camY = interpolate(frame, [0, durationInFrames], [10, -8], {
     extrapolateRight: 'clamp'
   });
 
@@ -50,8 +50,8 @@ export const Bros99StudioIntro: React.FC = () => {
           transformOrigin: 'center center'
         }}
       >
-        {/* Animated SVG Particles */}
-        <svg width="1280" height="720" style={{ position: 'absolute', inset: 0 }}>
+        {/* Animated SVG Particles (960x960 master canvas) */}
+        <svg width="960" height="960" style={{ position: 'absolute', inset: 0 }}>
           <defs>
             <radialGradient id="brosAura" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stopColor="#ffb84d" stopOpacity={0.35 * logoOpacity} />
@@ -59,9 +59,9 @@ export const Bros99StudioIntro: React.FC = () => {
               <stop offset="100%" stopColor="#000000" stopOpacity="0" />
             </radialGradient>
           </defs>
-          <circle cx="640" cy="360" r={160 + glowStrength * 4.5} fill="url(#brosAura)" />
+          <circle cx="480" cy="480" r={150 + glowStrength * 4.2} fill="url(#brosAura)" />
           {PARTICLES.map((p) => {
-            const py = (p.y - frame * p.speedY * 0.75 + 720) % 720;
+            const py = (p.y - frame * p.speedY * 0.75 + 960) % 960;
             const px = p.x + Math.sin(frame * 0.035 + p.id) * 18 * p.driftX;
             const op = 0.25 + 0.55 * Math.abs(Math.sin(frame * 0.04 + p.id));
             return (
@@ -70,7 +70,7 @@ export const Bros99StudioIntro: React.FC = () => {
           })}
         </svg>
 
-        {/* Centered BROS99 Studio Logo with Progressive Glow */}
+        {/* Centered BROS99 Studio Logo sized for 400x500 cross-aspect safe zone */}
         <AbsoluteFill
           style={{
             justifyContent: 'center',
@@ -82,10 +82,10 @@ export const Bros99StudioIntro: React.FC = () => {
           <div
             style={{
               position: 'relative',
-              transform: `scale(${0.82 + 0.18 * logoSpring})`,
+              transform: `scale(${0.84 + 0.16 * logoSpring})`,
               opacity: logoOpacity,
-              padding: '20px 54px',
-              borderRadius: 20,
+              padding: '16px 34px',
+              borderRadius: 18,
               border: '3px solid rgba(255, 206, 102, 0.7)',
               background: 'linear-gradient(180deg, rgba(42,29,56,0.82), rgba(18,12,26,0.9))',
               boxShadow: `0 0 ${glowStrength}px rgba(255, 184, 77, 0.72), inset 0 0 ${glowStrength * 0.5}px rgba(255, 224, 130, 0.35)`,
@@ -98,8 +98,8 @@ export const Bros99StudioIntro: React.FC = () => {
                 position: 'absolute',
                 top: -40,
                 left: '50%',
-                width: 90,
-                height: 240,
+                width: 80,
+                height: 220,
                 background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent)',
                 transform: `translateX(${sweepX}px) rotate(22deg)`,
                 pointerEvents: 'none'
@@ -107,9 +107,9 @@ export const Bros99StudioIntro: React.FC = () => {
             />
             <div
               style={{
-                fontSize: 96,
+                fontSize: 64,
                 fontWeight: 900,
-                letterSpacing: '0.14em',
+                letterSpacing: '0.12em',
                 background: 'linear-gradient(180deg, #fff5c2 0%, #ffbe4d 52%, #e86b24 100%)',
                 WebkitBackgroundClip: 'text',
                 color: 'transparent',
@@ -122,11 +122,11 @@ export const Bros99StudioIntro: React.FC = () => {
 
           <div
             style={{
-              marginTop: 22,
+              marginTop: 18,
               opacity: subOpacity,
-              fontSize: 22,
+              fontSize: 16,
               fontWeight: 800,
-              letterSpacing: '0.45em',
+              letterSpacing: '0.26em',
               color: '#e5d4b8',
               textTransform: 'uppercase',
               textShadow: `0 0 ${glowStrength * 0.35}px rgba(255, 190, 77, 0.6)`
