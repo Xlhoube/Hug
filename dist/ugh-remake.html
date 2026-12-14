@@ -980,6 +980,29 @@ input {
   .option-toggle {
     min-height: 42px;
   }
+
+  .touch-controls {
+    left: max(6px, env(safe-area-inset-left, 6px));
+    right: max(6px, env(safe-area-inset-right, 6px));
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    gap: 6px;
+  }
+
+  .touch-pad {
+    flex: 1;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .touch-btn {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 6px;
+    min-height: 52px;
+    font-size: 12px;
+    gap: 4px;
+    white-space: nowrap;
+  }
 }
 
 </style>
