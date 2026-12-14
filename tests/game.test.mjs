@@ -455,3 +455,35 @@ test('Special left-to-right village expedition levels scroll cameraX horizontall
   assert.ok(engine.cameraX > 300, `Expected cameraX > 300 while scrolling right, got ${engine.cameraX}`);
 });
 
+test('Co-op network module encodes/decodes input bitmasks, WebRTC signals, and state snapshots', async () => {
+  const {
+    encodeInputMask,
+    decodeInputMask,
+    packSignal,
+    unpackSignal,
+    createStateSnapshot,
+    applyStateSnapshot
+  } = await import('../src/network.js');
+
+  const mask = encodeInputMask({ up: true, left: true, action: true, right: false, down: false });
+  const decoded = decodeInputMask(mask);
+  assert.deepEqual(decoded, { up: true, down: false, left: true, right: false, action: true });
+
+  const packed = packSignal({ type: 'offer', sdp: 'v=0\r\no=- 123 2 IN IP4 127.0.0.1\r\n' });
+  const unpacked = unpackSignal(packed);
+  assert.equal(unpacked.type, 'offer');
+  assert.ok(unpacked.sdp.includes('127.0.0.1'));
+
+  const hostEngine = new GameEngine({ storage: null });
+  hostEngine.startGame(1, 2);
+  hostEngine.score = 1250;
+  hostEngine.choppers[1].x = 420;
+  const snap = createStateSnapshot(hostEngine);
+
+  const guestEngine = new GameEngine({ storage: null });
+  guestEngine.startGame(1, 2);
+  applyStateSnapshot(guestEngine, snap);
+  assert.equal(guestEngine.score, 1250);
+  assert.equal(guestEngine.choppers[1].x, 420);
+});
+

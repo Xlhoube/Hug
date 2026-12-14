@@ -5,6 +5,7 @@ import { GameEngine } from './game.js';
 import { GameRenderer } from './renderer.js';
 import { ThreeRenderer } from './renderer3d.js';
 import { checkForAppUpdate } from './updater.js';
+import { CoopNetworkManager, applyStateSnapshot } from './network.js';
 
 const canvas3d = document.getElementById('game-canvas-3d');
 const canvas = document.getElementById('game-canvas');
@@ -48,10 +49,22 @@ const ui = {
   btnMenuClose: document.getElementById('btn-menu-close'),
   tabBtnOptions: document.getElementById('tab-btn-options'),
   tabBtnLevels: document.getElementById('tab-btn-levels'),
+  tabBtnCoop: document.getElementById('tab-btn-coop'),
   tabBtnHelp: document.getElementById('tab-btn-help'),
   tabPanelOptions: document.getElementById('tab-panel-options'),
   tabPanelLevels: document.getElementById('tab-panel-levels'),
+  tabPanelCoop: document.getElementById('tab-panel-coop'),
   tabPanelHelp: document.getElementById('tab-panel-help'),
+
+  coopStatusBadge: document.getElementById('coop-status-badge'),
+  btnLanHost: document.getElementById('btn-lan-host'),
+  btnLanJoin: document.getElementById('btn-lan-join'),
+  btnLanAccept: document.getElementById('btn-lan-accept'),
+  btnCoopCopy: document.getElementById('btn-coop-copy'),
+  coopSignalOut: document.getElementById('coop-signal-out'),
+  coopSignalIn: document.getElementById('coop-signal-in'),
+  btnBtConnect: document.getElementById('btn-bt-connect'),
+  btnCoopDisconnect: document.getElementById('btn-coop-disconnect'),
 
   menuGameActions: document.getElementById('menu-game-actions'),
   btnResume: document.getElementById('btn-resume'),
@@ -187,18 +200,22 @@ function selectMenuTab(tabName) {
   activeMenuTab = tabName;
   const isOpt = tabName === 'options';
   const isLvl = tabName === 'levels';
+  const isCoop = tabName === 'coop';
   const isHelp = tabName === 'help';
 
   ui.tabBtnOptions.classList.toggle('active', isOpt);
   ui.tabBtnLevels.classList.toggle('active', isLvl);
+  if (ui.tabBtnCoop) ui.tabBtnCoop.classList.toggle('active', isCoop);
   ui.tabBtnHelp.classList.toggle('active', isHelp);
 
   ui.tabBtnOptions.setAttribute('aria-selected', String(isOpt));
   ui.tabBtnLevels.setAttribute('aria-selected', String(isLvl));
+  if (ui.tabBtnCoop) ui.tabBtnCoop.setAttribute('aria-selected', String(isCoop));
   ui.tabBtnHelp.setAttribute('aria-selected', String(isHelp));
 
   ui.tabPanelOptions.classList.toggle('hidden', !isOpt);
   ui.tabPanelLevels.classList.toggle('hidden', !isLvl);
+  if (ui.tabPanelCoop) ui.tabPanelCoop.classList.toggle('hidden', !isCoop);
   ui.tabPanelHelp.classList.toggle('hidden', !isHelp);
 
   if (isLvl) {
@@ -478,6 +495,112 @@ ui.tabBtnHelp.addEventListener('click', () => {
   audio.playUiClick();
   selectMenuTab('help');
 });
+
+if (ui.tabBtnCoop) {
+  ui.tabBtnCoop.addEventListener('click', () => {
+    audio.playUiClick();
+    selectMenuTab('coop');
+  });
+}
+
+const coopNet = new CoopNetworkManager({
+  onStatus: (msg, isConn, role) => {
+    if (ui.coopStatusBadge) {
+      ui.coopStatusBadge.textContent = `Estado: ${msg}`;
+    }
+    if (isConn) {
+      selectedPlayers = 2;
+      ui.btnMode2p.classList.add('active');
+      ui.btnMode1p.classList.remove('active');
+      if (role === 'host' && engine.state === 'playing' && engine.playersCount < 2) {
+        engine.startGame(engine.level.id, 2);
+      }
+    }
+  },
+  onStateSnapshot: (snap) => {
+    if (coopNet.role === 'guest') {
+      applyStateSnapshot(engine, snap);
+    }
+  }
+});
+
+if (ui.btnLanHost) {
+  ui.btnLanHost.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playUiClick();
+    try {
+      const code = await coopNet.createLanHostOffer();
+      if (ui.coopSignalOut) ui.coopSignalOut.value = code;
+    } catch (err) {
+      if (ui.coopStatusBadge) ui.coopStatusBadge.textContent = `Erro: ${err.message}`;
+    }
+  });
+}
+
+if (ui.btnLanJoin) {
+  ui.btnLanJoin.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playUiClick();
+    try {
+      const offer = ui.coopSignalIn ? ui.coopSignalIn.value : '';
+      const answer = await coopNet.joinLanAsGuest(offer);
+      if (ui.coopSignalOut) ui.coopSignalOut.value = answer;
+    } catch (err) {
+      if (ui.coopStatusBadge) ui.coopStatusBadge.textContent = `Erro: ${err.message}`;
+    }
+  });
+}
+
+if (ui.btnLanAccept) {
+  ui.btnLanAccept.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playUiClick();
+    try {
+      const ans = ui.coopSignalIn ? ui.coopSignalIn.value : '';
+      await coopNet.acceptLanHostAnswer(ans);
+    } catch (err) {
+      if (ui.coopStatusBadge) ui.coopStatusBadge.textContent = `Erro: ${err.message}`;
+    }
+  });
+}
+
+if (ui.btnCoopCopy) {
+  ui.btnCoopCopy.addEventListener('click', async () => {
+    audio.playUiClick();
+    const val = ui.coopSignalOut ? ui.coopSignalOut.value : '';
+    if (!val) return;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(val);
+      } else if (ui.coopSignalOut) {
+        ui.coopSignalOut.select();
+        document.execCommand('copy');
+      }
+      if (ui.coopStatusBadge) ui.coopStatusBadge.textContent = 'Estado: Código copiado!';
+    } catch {
+      // ignore clipboard restrictions
+    }
+  });
+}
+
+if (ui.btnBtConnect) {
+  ui.btnBtConnect.addEventListener('click', async () => {
+    audio.unlock();
+    audio.playUiClick();
+    try {
+      await coopNet.connectBluetooth('guest');
+    } catch (err) {
+      if (ui.coopStatusBadge) ui.coopStatusBadge.textContent = `Estado: ${err.message}`;
+    }
+  });
+}
+
+if (ui.btnCoopDisconnect) {
+  ui.btnCoopDisconnect.addEventListener('click', () => {
+    audio.playUiClick();
+    coopNet.disconnect();
+  });
+}
 
 ui.btnResume.addEventListener('click', () => {
   audio.playUiClick();
@@ -854,25 +977,32 @@ setTouchEnabled(touchEnabled);
 applyGfxMode();
 
 function gatherInputs() {
+  const localP1 = {
+    up: keysDown.has('ArrowUp') || touchState.up || (selectedPlayers === 1 && keysDown.has('KeyW')),
+    down: keysDown.has('ArrowDown') || (selectedPlayers === 1 && keysDown.has('KeyS')),
+    left: keysDown.has('ArrowLeft') || touchState.left || (selectedPlayers === 1 && keysDown.has('KeyA')),
+    right: keysDown.has('ArrowRight') || touchState.right || (selectedPlayers === 1 && keysDown.has('KeyD')),
+    action:
+      keysDown.has('Space') ||
+      keysDown.has('Enter') ||
+      keysDown.has('ShiftRight') ||
+      touchState.action ||
+      (selectedPlayers === 1 && keysDown.has('KeyE'))
+  };
+
+  if (coopNet.connected && coopNet.role === 'guest') {
+    coopNet.sendInput(localP1);
+  }
+
+  const remoteP2 = coopNet.connected && coopNet.role === 'host' ? coopNet.remoteInput : null;
   return {
-    p1: {
-      up: keysDown.has('ArrowUp') || touchState.up || (selectedPlayers === 1 && keysDown.has('KeyW')),
-      down: keysDown.has('ArrowDown') || (selectedPlayers === 1 && keysDown.has('KeyS')),
-      left: keysDown.has('ArrowLeft') || touchState.left || (selectedPlayers === 1 && keysDown.has('KeyA')),
-      right: keysDown.has('ArrowRight') || touchState.right || (selectedPlayers === 1 && keysDown.has('KeyD')),
-      action:
-        keysDown.has('Space') ||
-        keysDown.has('Enter') ||
-        keysDown.has('ShiftRight') ||
-        touchState.action ||
-        (selectedPlayers === 1 && keysDown.has('KeyE'))
-    },
+    p1: localP1,
     p2: {
-      up: keysDown.has('KeyW'),
-      down: keysDown.has('KeyS'),
-      left: keysDown.has('KeyA'),
-      right: keysDown.has('KeyD'),
-      action: keysDown.has('KeyE') || keysDown.has('ShiftLeft')
+      up: keysDown.has('KeyW') || Boolean(remoteP2 && remoteP2.up),
+      down: keysDown.has('KeyS') || Boolean(remoteP2 && remoteP2.down),
+      left: keysDown.has('KeyA') || Boolean(remoteP2 && remoteP2.left),
+      right: keysDown.has('KeyD') || Boolean(remoteP2 && remoteP2.right),
+      action: keysDown.has('KeyE') || keysDown.has('ShiftLeft') || Boolean(remoteP2 && remoteP2.action)
     }
   };
 }
@@ -880,11 +1010,13 @@ function gatherInputs() {
 // Main fixed-timestep loop
 let lastTs = performance.now();
 let acc = 0;
+let netSyncTimer = 0;
 
 function frame(ts) {
   const elapsed = Math.min(0.1, (ts - lastTs) / 1000);
   lastTs = ts;
   acc += elapsed;
+  netSyncTimer += elapsed;
 
   if (bannerTimer > 0) {
     bannerTimer -= elapsed;
@@ -896,6 +1028,11 @@ function frame(ts) {
   while (acc >= FIXED_DT) {
     engine.update(FIXED_DT, gatherInputs());
     acc -= FIXED_DT;
+  }
+
+  if (coopNet.connected && coopNet.role === 'host' && netSyncTimer >= 0.05) {
+    netSyncTimer = 0;
+    coopNet.sendState(engine);
   }
 
   if (gfxMode === '3d') {

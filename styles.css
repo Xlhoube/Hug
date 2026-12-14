@@ -492,6 +492,44 @@ input {
   gap: 12px;
 }
 
+.coop-status {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(20, 14, 9, 0.72);
+  border: 1px solid #6b5035;
+  color: #ffe28a;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.coop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: rgba(20, 14, 9, 0.56);
+  border: 1px solid rgba(150, 114, 72, 0.45);
+}
+
+.coop-heading {
+  margin: 0;
+  font-size: 13px;
+  color: var(--accent-amber);
+}
+
+.coop-textarea {
+  width: 100%;
+  resize: none;
+  background: #140e0a;
+  color: var(--text-cream);
+  border: 1.5px solid #6b5035;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: ui-monospace, 'Cascadia Mono', monospace;
+  font-size: 11px;
+}
+
 .menu-actions-row {
   padding-bottom: 10px;
   border-bottom: 1px solid rgba(150, 114, 72, 0.35);

@@ -131,8 +131,9 @@
             <!-- Unified Menu Tabs -->
             <div class="menu-tabs" role="tablist" aria-label="Secções do Menu">
               <button id="tab-btn-options" class="menu-tab active" type="button" role="tab" aria-selected="true">Opções</button>
-              <button id="tab-btn-levels" class="menu-tab" type="button" role="tab" aria-selected="false">Níveis &amp; Passwords</button>
-              <button id="tab-btn-help" class="menu-tab" type="button" role="tab" aria-selected="false">Como Jogar</button>
+              <button id="tab-btn-levels" class="menu-tab" type="button" role="tab" aria-selected="false">Níveis</button>
+              <button id="tab-btn-coop" class="menu-tab" type="button" role="tab" aria-selected="false">Co-op Rede/BT</button>
+              <button id="tab-btn-help" class="menu-tab" type="button" role="tab" aria-selected="false">Ajuda</button>
             </div>
 
             <!-- Tab 1: All Options & Game Actions -->
@@ -177,7 +178,34 @@
               </form>
             </div>
 
-            <!-- Tab 3: Controls & Rules -->
+            <!-- Tab 3: Co-op Same-Network (Wi-Fi LAN) & Bluetooth -->
+            <div id="tab-panel-coop" class="tab-panel hidden" role="tabpanel">
+              <div id="coop-status-badge" class="coop-status">Estado: Desligado</div>
+
+              <div class="coop-card">
+                <h3 class="coop-heading">📶 Mesma Rede (Wi-Fi / LAN P2P)</h3>
+                <div class="cta-row">
+                  <button id="btn-lan-host" class="btn-primary btn-sm" type="button">Criar Sala (J1)</button>
+                  <button id="btn-lan-join" class="btn-secondary btn-sm" type="button">Entrar na Sala (J2)</button>
+                  <button id="btn-lan-accept" class="btn-secondary btn-sm" type="button">Confirmar Resposta</button>
+                </div>
+                <textarea id="coop-signal-out" class="coop-textarea" rows="2" readonly placeholder="O teu código de sala / resposta aparece aqui..."></textarea>
+                <div class="cta-row">
+                  <button id="btn-coop-copy" class="btn-secondary btn-sm" type="button">Copiar Código</button>
+                </div>
+                <textarea id="coop-signal-in" class="coop-textarea" rows="2" placeholder="Cola aqui o código do outro jogador..."></textarea>
+              </div>
+
+              <div class="coop-card">
+                <h3 class="coop-heading">🔵 Bluetooth (BLE)</h3>
+                <div class="cta-row">
+                  <button id="btn-bt-connect" class="btn-secondary btn-sm" type="button">Procurar &amp; Ligar Bluetooth</button>
+                  <button id="btn-coop-disconnect" class="btn-secondary btn-sm" type="button">Desligar</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tab 4: Controls & Rules -->
             <div id="tab-panel-help" class="tab-panel hidden" role="tabpanel">
               <div class="help-columns">
                 <div class="help-block">
