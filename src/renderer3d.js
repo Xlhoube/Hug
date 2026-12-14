@@ -309,10 +309,13 @@ export class ThreeRenderer {
     const aspect = width / Math.max(1, height);
     const halfFovRad = (18 * Math.PI) / 180;
     const tanHalfFov = Math.tan(halfFovRad);
-    // Fit 100% of world width (-53.5..+53.5) and height (-34.5..+34.5) on any phone/desktop screen
-    const zForHeight = 34.5 / tanHalfFov;
-    const zForWidth = 53.5 / (tanHalfFov * Math.max(0.25, aspect));
-    this.camZ = Math.max(zForHeight, zForWidth);
+    // Keep the scene close, crisp, and playable on portrait phones; horizontal follow-cam pans smoothly across the valley
+    const zForHeight = 33.5 / tanHalfFov;
+    const zForWidth = 51.0 / (tanHalfFov * Math.max(0.25, aspect));
+    this.camZ = aspect < 1.15
+      ? clamp(Math.max(zForHeight, 138), 104, 148)
+      : clamp(Math.max(zForHeight, zForWidth), 104, 155);
+    this.visibleHalfW = this.camZ * tanHalfFov * aspect;
 
     if (this.camera) {
       this.camera.aspect = aspect;
@@ -361,7 +364,7 @@ export class ThreeRenderer {
 
     const fogColor = rgbaToColor(biome.skyBot);
     this.scene.background = fogColor;
-    this.scene.fog = new FogExp2(fogColor.getHex(), 0.0028);
+    this.scene.fog = new FogExp2(fogColor.getHex(), 0.0009);
 
     // 1. Lighting
     const hemi = new HemisphereLight(biome.skyMid, biome.cliffBg, 1.05);
@@ -1965,19 +1968,29 @@ export class ThreeRenderer {
       this._rebuildLevel(engine.level);
     }
 
-    // Camera tracking: horizontal scroll for wide expedition levels, subtle parallax for classic levels
+    // Camera tracking: smooth horizontal follow-cam on portrait phones & wide expedition levels
     const p1 = engine.choppers[0];
     const worldW = engine.level.worldWidth || WORLD_W;
-    const isWide = worldW > WORLD_W;
-    const targetCamX = isWide
-      ? to3DX((engine.cameraX || 0) + WORLD_W * 0.5)
-      : (p1 ? clamp(to3DX(p1.x) * 0.035, -1.5, 1.5) : 0);
+    const minWorldX = to3DX(0) - 2.5;
+    const maxWorldX = to3DX(worldW) + 2.5;
+    const halfWorldW = (maxWorldX - minWorldX) * 0.5;
+    const visHalfW = this.visibleHalfW || 52;
+    const needsPan = visHalfW < halfWorldW - 0.5;
+
+    let targetCamX = 0;
+    if (needsPan) {
+      const focusX = p1 ? to3DX(p1.x) : to3DX((engine.cameraX || 0) + WORLD_W * 0.5);
+      targetCamX = clamp(focusX, minWorldX + visHalfW, maxWorldX - visHalfW);
+    } else {
+      targetCamX = p1 ? clamp(to3DX(p1.x) * 0.035, -1.5, 1.5) : 0;
+    }
+
     const targetCamY = p1 ? clamp(to3DY(p1.y) * 0.025, -0.9, 0.9) : 0;
-    const smooth = Math.min(1, dt * (isWide ? 8 : 4));
+    const smooth = Math.min(1, dt * (needsPan ? 7 : 4));
     this.camX += (targetCamX - this.camX) * smooth;
     this.camY += (targetCamY - this.camY) * smooth;
-    this.camera.position.set(this.camX, this.camY, this.camZ || 102);
-    this.camera.lookAt(isWide ? this.camX : this.camX * 0.35, this.camY * 0.35, 0);
+    this.camera.position.set(this.camX, this.camY, this.camZ || 108);
+    this.camera.lookAt(needsPan ? this.camX : this.camX * 0.35, this.camY * 0.35, 0);
     this.camera.updateMatrixWorld();
 
     this._updateEnvironment(engine, dt);
