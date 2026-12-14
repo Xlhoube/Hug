@@ -763,6 +763,7 @@ function finishIntro() {
   introActive = false;
   clearIntroTimers();
   if (ui.introVideo) {
+    ui.introVideo.classList.remove('is-playing');
     try {
       ui.introVideo.pause();
     } catch {
@@ -814,13 +815,13 @@ function playIntroSequence() {
     {
       label: '1/2 · BROS99 STUDIOS',
       fallbackKey: 'bros',
-      fallbackMs: 2800,
+      fallbackMs: 5000,
       sources: ['./bros99-intro.mp4', './public/bros99-intro.mp4', 'bros99-intro.mp4', 'public/bros99-intro.mp4']
     },
     {
       label: '2/2 · UGH! RESGATE PRÉ-HISTÓRICO',
       fallbackKey: 'ugh',
-      fallbackMs: 3200,
+      fallbackMs: 6000,
       sources: ['./ugh-intro.mp4', './public/ugh-intro.mp4', 'ugh-intro.mp4', 'public/ugh-intro.mp4']
     }
   ];
@@ -844,7 +845,7 @@ function playIntroSequence() {
     }
 
     if (ui.introFallback) ui.introFallback.classList.add('hidden');
-    video.classList.remove('hidden');
+    video.classList.remove('hidden', 'is-playing');
     video.muted = true;
     video.defaultMuted = true;
     video.setAttribute('muted', '');
@@ -860,13 +861,28 @@ function playIntroSequence() {
       if (!introActive || clipSettled) return;
       clipSettled = true;
       clearIntroTimers();
-      playClip(clipIdx + 1);
+      video.classList.remove('is-playing');
+      try {
+        video.pause();
+      } catch {
+        // ignore pause errors
+      }
+      if (clipIdx + 1 >= clips.length) {
+        finishIntro();
+        return;
+      }
+      introFallbackTimers.push(
+        setTimeout(() => {
+          if (introActive) playClip(clipIdx + 1);
+        }, 180)
+      );
     };
 
     const fallbackClip = () => {
       if (!introActive || clipSettled) return;
       clipSettled = true;
       clearIntroTimers();
+      video.classList.remove('is-playing');
       try {
         video.pause();
       } catch {
@@ -903,7 +919,12 @@ function playIntroSequence() {
     };
 
     video.onended = advanceToNext;
-    video.ontimeupdate = null;
+    video.ontimeupdate = () => {
+      if (!introActive || clipSettled) return;
+      if (video.currentTime > 0.04) {
+        video.classList.add('is-playing');
+      }
+    };
     tryLoadSource(0);
 
     introFallbackTimers.push(

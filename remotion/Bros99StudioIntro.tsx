@@ -23,13 +23,14 @@ export const Bros99StudioIntro: React.FC = () => {
     extrapolateRight: 'clamp'
   });
 
-  // Progressive center logo reveal & glow
-  const logoSpring = spring({ frame: frame - 8, fps, config: { damping: 14, stiffness: 90 } });
-  const logoOpacity = interpolate(frame, [6, 26], [0, 1], { extrapolateRight: 'clamp' });
-  const glowStrength = interpolate(frame, [18, 66], [4, 38], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const sweepX = interpolate(frame, [26, 72], [-420, 420], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const subOpacity = interpolate(frame, [30, 50], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const fadeOut = interpolate(frame, [durationInFrames - 14, durationInFrames], [1, 0], {
+  // Progressive center logo reveal & glow (relaxed 6.0s pace)
+  const fadeIn = interpolate(frame, [0, 20], [0, 1], { extrapolateRight: 'clamp' });
+  const logoSpring = spring({ frame: frame - 14, fps, config: { damping: 18, stiffness: 55 } });
+  const logoOpacity = interpolate(frame, [12, 46], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const glowStrength = interpolate(frame, [30, 130], [4, 42], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const sweepX = interpolate(frame, [50, 138], [-440, 440], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const subOpacity = interpolate(frame, [52, 92], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const fadeOut = interpolate(frame, [durationInFrames - 26, durationInFrames], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp'
   });
@@ -39,7 +40,7 @@ export const Bros99StudioIntro: React.FC = () => {
       style={{
         background: 'radial-gradient(circle at 50% 45%, #23182e 0%, #100c18 65%, #07050c 100%)',
         overflow: 'hidden',
-        opacity: fadeOut
+        opacity: fadeIn * fadeOut
       }}
     >
       {/* Smooth camera layer */}
@@ -60,9 +61,9 @@ export const Bros99StudioIntro: React.FC = () => {
           </defs>
           <circle cx="640" cy="360" r={160 + glowStrength * 4.5} fill="url(#brosAura)" />
           {PARTICLES.map((p) => {
-            const py = (p.y - frame * p.speedY * 1.4 + 720) % 720;
-            const px = p.x + Math.sin(frame * 0.06 + p.id) * 18 * p.driftX;
-            const op = 0.25 + 0.55 * Math.abs(Math.sin(frame * 0.07 + p.id));
+            const py = (p.y - frame * p.speedY * 0.75 + 720) % 720;
+            const px = p.x + Math.sin(frame * 0.035 + p.id) * 18 * p.driftX;
+            const op = 0.25 + 0.55 * Math.abs(Math.sin(frame * 0.04 + p.id));
             return (
               <circle key={p.id} cx={px} cy={py} r={p.r} fill={p.hue} opacity={op} />
             );

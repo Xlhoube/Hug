@@ -1019,6 +1019,22 @@ input {
   height: 100%;
   object-fit: contain;
   background: #07050c;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+}
+
+.intro-video.is-playing {
+  opacity: 1;
+}
+
+.intro-video::-webkit-media-controls,
+.intro-video::-webkit-media-controls-enclosure,
+.intro-video::-webkit-media-controls-panel,
+.intro-video::-webkit-media-controls-start-playback-button {
+  display: none !important;
+  opacity: 0 !important;
+  -webkit-appearance: none;
 }
 
 .intro-fallback {
@@ -1042,7 +1058,7 @@ input {
 
 .intro-scene-bros {
   background: radial-gradient(circle at 50% 45%, #23182e 0%, #100c18 65%, #07050c 100%);
-  animation: introSceneZoom 2.8s ease-out forwards;
+  animation: introSceneZoom 5.0s ease-out forwards;
 }
 
 .intro-bros-card {
@@ -1076,7 +1092,7 @@ input {
 
 .intro-scene-ugh {
   background: linear-gradient(180deg, #ff8d47 0%, #ffc873 52%, #ffe9b8 100%);
-  animation: introSceneZoom 3.2s ease-out forwards;
+  animation: introSceneZoom 6.0s ease-out forwards;
 }
 
 .intro-ugh-icon {

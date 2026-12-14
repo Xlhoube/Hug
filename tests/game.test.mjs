@@ -483,6 +483,11 @@ test('Remotion intro and update modal are wired into index.html and bundled outp
 
   const ughComp = fs.readFileSync(path.resolve('remotion', 'UghGameIntro.tsx'), 'utf8');
   assert.ok(ughComp.includes("staticFile('icon-512.png')"), 'UghGameIntro.tsx must embed icon-512.png');
+
+  assert.ok(html.includes('poster="data:image/'), 'intro video must include dark poster to suppress Android default player icon');
+  const rootComp = fs.readFileSync(path.resolve('remotion', 'Root.tsx'), 'utf8');
+  assert.ok(rootComp.includes('durationInFrames={180}'), 'Bros99StudioIntro must be 180 frames (6.0s)');
+  assert.ok(rootComp.includes('durationInFrames={210}'), 'UghGameIntro must be 210 frames (7.0s)');
 });
 
 test('Android native AppUpdater plugin, security hardening, and CI Node 24 config are in place', () => {

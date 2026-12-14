@@ -63,7 +63,17 @@
 
         <!-- Remotion Cinematic Intro Overlay (Bros99StudioIntro + UghGameIntro) -->
         <section id="overlay-intro" class="intro-overlay" aria-label="Introdução Cinemática">
-          <video id="intro-video" class="intro-video" playsinline muted autoplay preload="auto"></video>
+          <video
+            id="intro-video"
+            class="intro-video"
+            playsinline
+            muted
+            autoplay
+            preload="auto"
+            disablepictureinpicture
+            controlslist="nodownload noplaybackrate nofullscreen"
+            poster="data:image/gif;base64,R0lGODlhAQABAIAAAAUEBAAAACwAAAAAAQABAAACAkQBADs="
+          ></video>
           <div id="intro-fallback" class="intro-fallback hidden" aria-hidden="true">
             <div id="intro-fallback-bros" class="intro-scene intro-scene-bros">
               <div class="intro-bros-card">

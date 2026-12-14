@@ -22,16 +22,16 @@ export const UghGameIntro: React.FC = () => {
     extrapolateRight: 'clamp'
   });
 
-  // Rising water silhouette + chopper entrance
+  // Rising water silhouette + icon entrance (relaxed 7.0s pace)
   const waterY = interpolate(frame, [0, durationInFrames], [610, 548], { extrapolateRight: 'clamp' });
-  const titlePop = spring({ frame: frame - 10, fps, config: { damping: 12, stiffness: 100 } });
-  const titleOpacity = interpolate(frame, [8, 24], [0, 1], { extrapolateRight: 'clamp' });
-  const glow = interpolate(frame, [16, 75], [6, 42], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const chopperHover = Math.sin(frame * 0.22) * 8;
-  const iconTilt = Math.sin(frame * 0.12) * 1.4;
-  const iconSheenX = interpolate(frame, [24, 72], [-280, 320], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const fadeIn = interpolate(frame, [0, 12], [0, 1], { extrapolateRight: 'clamp' });
-  const fadeOut = interpolate(frame, [durationInFrames - 12, durationInFrames], [1, 0], {
+  const titlePop = spring({ frame: frame - 18, fps, config: { damping: 16, stiffness: 52 } });
+  const titleOpacity = interpolate(frame, [14, 48], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const glow = interpolate(frame, [28, 150], [6, 44], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const chopperHover = Math.sin(frame * 0.11) * 7;
+  const iconTilt = Math.sin(frame * 0.06) * 1.4;
+  const iconSheenX = interpolate(frame, [52, 148], [-280, 320], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+  const fadeIn = interpolate(frame, [0, 22], [0, 1], { extrapolateRight: 'clamp' });
+  const fadeOut = interpolate(frame, [durationInFrames - 26, durationInFrames], [1, 0], {
     extrapolateLeft: 'clamp',
     extrapolateRight: 'clamp'
   });
@@ -71,9 +71,9 @@ export const UghGameIntro: React.FC = () => {
 
           {/* Floating Prehistoric Embers / Leaves / Water Sparkles */}
           {EMBERS.map((e) => {
-            const ey = (e.y - frame * e.speed * 1.6 + 720) % 720;
-            const ex = e.x + Math.cos(frame * 0.08 + e.id) * 20;
-            const op = 0.3 + 0.6 * Math.abs(Math.sin(frame * 0.09 + e.id));
+            const ey = (e.y - frame * e.speed * 0.85 + 720) % 720;
+            const ex = e.x + Math.cos(frame * 0.045 + e.id) * 20;
+            const op = 0.3 + 0.6 * Math.abs(Math.sin(frame * 0.05 + e.id));
             return <circle key={e.id} cx={ex} cy={ey} r={e.size} fill={e.color} opacity={op} />;
           })}
         </svg>
