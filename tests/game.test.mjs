@@ -575,3 +575,62 @@ test('Co-op network module encodes/decodes input bitmasks, WebRTC signals, rejec
   assert.equal(guestEngine.choppers[1].x, 420);
 });
 
+test('Spatial navigation computes 360-degree offscreen pointers, active waypoints, and responsive minimap layout', async () => {
+  const {
+    computeOffscreenIndicator,
+    collectNavigationWaypoints,
+    computeMinimapLayout
+  } = await import('../src/navigation.js');
+
+  const margins = { left: 30, right: 40, top: 80, bottom: 90 };
+  const inside = computeOffscreenIndicator({ x: 180, y: 360 }, 360, 740, margins);
+  assert.equal(inside.offscreen, false);
+
+  for (const pt of [
+    { x: -120, y: 360 },
+    { x: 640, y: 360 },
+    { x: 180, y: -90 },
+    { x: 180, y: 980 },
+    { x: 700, y: -150 }
+  ]) {
+    const out = computeOffscreenIndicator(pt, 360, 740, margins);
+    assert.equal(out.offscreen, true);
+    assert.ok(out.x >= margins.left && out.x <= 360 - margins.right, `x=${out.x} out of safe bounds`);
+    assert.ok(out.y >= margins.top && out.y <= 740 - margins.bottom, `y=${out.y} out of safe bounds`);
+    assert.ok(Number.isFinite(out.angle));
+  }
+
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+  engine.passengers[0].state = 'waiting';
+  engine.passengers[1].state = 'swimming';
+  const emptyWaypoints = collectNavigationWaypoints(engine);
+  assert.equal(emptyWaypoints[0].kind, 'sos');
+  assert.ok(emptyWaypoints.some((w) => w.kind === 'passenger'));
+
+  // Carrying a passenger adds destination waypoint and hides non-panicking waiting passengers
+  engine.choppers[0].passenger = engine.passengers[0];
+  engine.passengers[0].state = 'aboard';
+  engine.passengers[1].state = 'waiting';
+  engine.passengers[1].panic = false;
+  engine.passengers[2].state = 'waiting';
+  engine.passengers[2].panic = false;
+  const carryingWaypoints = collectNavigationWaypoints(engine);
+  assert.equal(carryingWaypoints.length, 1);
+  assert.equal(carryingWaypoints[0].kind, 'destination');
+  assert.equal(carryingWaypoints[0].padId, engine.passengers[0].toPad);
+
+  // Minimap bounds on mobile portrait & desktop for both 960 and 2800 worlds
+  for (const [sw, sh, ww, hudB] of [
+    [360, 740, 960, 72],
+    [360, 740, 2800, 72],
+    [1280, 720, 960, 46],
+    [1280, 720, 2800, 46]
+  ]) {
+    const mm = computeMinimapLayout(ww, 600, sw, sh, hudB);
+    assert.ok(mm.y >= hudB + 8, `Minimap y=${mm.y} must stay below HUD bottom=${hudB}`);
+    assert.ok(mm.x >= 10 && mm.x + mm.w <= sw - 20, `Minimap x/w out of bounds for ${sw}x${sh}`);
+    assert.ok(mm.y + mm.h <= sh - 80, `Minimap bottom overlaps touch controls for ${sw}x${sh}`);
+  }
+});
+

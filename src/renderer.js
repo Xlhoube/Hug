@@ -1,9 +1,11 @@
 import {
   BIOMES,
+  WORLD_W,
   SAFE_LANDING_VY,
   HARD_LANDING_VY,
   HELI_H
 } from './constants.js';
+import { collectNavigationWaypoints } from './navigation.js';
 import {
   PIX_W,
   PIX_H,
@@ -235,6 +237,7 @@ export class GameRenderer {
     this._drawWater(ctx, engine.waterY, biome, engine);
     this._drawWeather(ctx, engine);
     this._drawFloodIndicator(ctx, engine);
+    this._drawMinimapAndPointers2D(ctx, engine);
     ctx.restore();
   }
 
@@ -806,5 +809,85 @@ export class GameRenderer {
     ctx.fillRect(x, cur, 3, Math.max(0, bot - cur));
     ctx.fillStyle = '#ff6b6b';
     ctx.fillRect(x - 1, top - 1, 5, 2);
+  }
+
+  _drawMinimapAndPointers2D(ctx, engine) {
+    if (engine.state !== 'playing') return;
+    const worldW = engine.level.worldWidth || WORLD_W;
+    const camX = engine.cameraX || 0;
+
+    // 1. Left/right off-screen waypoint hints for wide expedition levels
+    const waypoints = collectNavigationWaypoints(engine);
+    for (const wp of waypoints) {
+      const relX = wp.x - camX;
+      if (relX >= 0 && relX <= WORLD_W) continue;
+      const isRight = relX > WORLD_W;
+      const ax = isRight ? PIX_W - 18 : 10;
+      const ay = Math.max(24, Math.min(PIX_H - 36, this._px(wp.y)));
+      const col = wp.kind === 'sos' ? '#ff473a' : wp.kind === 'destination' ? '#ffe066' : '#55f07c';
+      ctx.fillStyle = '#1e110a';
+      ctx.fillRect(ax - 1, ay - 4, 9, 9);
+      ctx.fillStyle = col;
+      ctx.fillRect(ax, ay - 3, 7, 7);
+      drawPixelText(ctx, isRight ? '>' : '<', ax + 2, ay - 2, '#1e110a', col);
+    }
+
+    // 2. Compact 2D pixel minimap in top-right
+    const mw = 78;
+    const mh = 34;
+    const mx = PIX_W - mw - 14;
+    const my = 26;
+    const sx = mw / worldW;
+    const sy = mh / 600;
+
+    ctx.fillStyle = 'rgba(20, 14, 9, 0.78)';
+    ctx.fillRect(mx, my, mw, mh);
+    ctx.strokeStyle = '#d49546';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(mx + 0.5, my + 0.5, mw - 1, mh - 1);
+
+    // Water band
+    const wy = Math.max(my, Math.min(my + mh, my + Math.round(engine.waterY * sy)));
+    if (wy < my + mh) {
+      ctx.fillStyle = 'rgba(42, 186, 204, 0.48)';
+      ctx.fillRect(mx + 1, wy, mw - 2, my + mh - wy - 1);
+    }
+
+    // Platforms
+    const targetPads = new Set();
+    for (const h of engine.choppers) {
+      if (h.alive && h.passenger) targetPads.add(h.passenger.toPad);
+    }
+    for (const p of engine.level.platforms) {
+      const px = mx + Math.round(p.x * sx);
+      const py = my + Math.round(p.y * sy);
+      const pw = Math.max(3, Math.round(p.w * sx));
+      ctx.fillStyle = targetPads.has(p.padId) ? '#ffe066' : '#62b846';
+      ctx.fillRect(px, py, pw, 2);
+    }
+
+    // Visible viewport frame if wide world
+    if (worldW > WORLD_W) {
+      const vx = mx + Math.round(camX * sx);
+      const vw = Math.max(4, Math.round(WORLD_W * sx));
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.strokeRect(vx + 0.5, my + 1.5, vw - 1, mh - 3);
+    }
+
+    // Passengers
+    for (const ps of engine.passengers) {
+      if (ps.state !== 'waiting' && ps.state !== 'entering' && ps.state !== 'swimming') continue;
+      ctx.fillStyle = ps.state === 'swimming' || ps.panic ? '#ff4d3b' : '#55f07c';
+      ctx.fillRect(mx + Math.round(ps.x * sx) - 1, my + Math.round(ps.y * sy) - 2, 2, 2);
+    }
+
+    // Choppers
+    for (const h of engine.choppers) {
+      if (!h.alive) continue;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(mx + Math.round(h.x * sx) - 2, my + Math.round(h.y * sy) - 2, 4, 4);
+      ctx.fillStyle = h.playerIndex === 0 ? '#ffae2b' : '#34d4ff';
+      ctx.fillRect(mx + Math.round(h.x * sx) - 1, my + Math.round(h.y * sy) - 1, 2, 2);
+    }
   }
 }

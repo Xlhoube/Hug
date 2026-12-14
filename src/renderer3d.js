@@ -44,6 +44,11 @@ import {
   HELI_H
 } from './constants.js';
 import { PASSENGER_SPECS } from './entities.js';
+import {
+  computeOffscreenIndicator,
+  collectNavigationWaypoints,
+  computeMinimapLayout
+} from './navigation.js';
 
 const SCALE = 0.1;
 const HALF_W = WORLD_W * 0.5;
@@ -1840,6 +1845,115 @@ export class ThreeRenderer {
     }
   }
 
+  _getHudBottomPx() {
+    try {
+      const hud = typeof document !== 'undefined' ? document.querySelector('.hud-bar') : null;
+      if (!hud) return 0;
+      const rect = hud.getBoundingClientRect();
+      return rect && Number.isFinite(rect.bottom) ? rect.bottom : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  _drawMinimap(ctx, engine, ow, oh, hudBottom) {
+    const worldW = engine.level.worldWidth || WORLD_W;
+    const mm = computeMinimapLayout(worldW, WORLD_H, ow, oh, hudBottom);
+    const targetPads = new Set();
+    for (const h of engine.choppers) {
+      if (h.alive && h.passenger) targetPads.add(h.passenger.toPad);
+    }
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(20, 14, 9, 0.74)';
+    ctx.strokeStyle = '#d49546';
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, mm.x, mm.y, mm.w, mm.h, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    drawRoundedRect(ctx, mm.x + 1, mm.y + 1, mm.w - 2, mm.h - 2, 5);
+    ctx.clip();
+
+    // Floodwater level & foam crest
+    const waterTop = clamp(mm.y + engine.waterY * mm.scaleY, mm.y, mm.y + mm.h);
+    if (waterTop < mm.y + mm.h) {
+      ctx.fillStyle = 'rgba(42, 186, 204, 0.45)';
+      ctx.fillRect(mm.x, waterTop, mm.w, mm.y + mm.h - waterTop);
+      ctx.fillStyle = '#b8f8ff';
+      ctx.fillRect(mm.x, waterTop, mm.w, 1.5);
+    }
+
+    // Platforms (highlight active delivery target pad in pulsing gold)
+    const goldPulse = 0.65 + 0.35 * Math.sin(this.animTime * 8);
+    ctx.font = '900 9px "Trebuchet MS", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'bottom';
+    for (const p of engine.level.platforms) {
+      const px = mm.x + p.x * mm.scaleX;
+      const py = mm.y + p.y * mm.scaleY;
+      const pw = Math.max(4, p.w * mm.scaleX);
+      const ph = Math.max(2.5, p.h * mm.scaleY);
+      const isTarget = targetPads.has(p.padId);
+      ctx.fillStyle = isTarget ? `rgba(255, 224, 102, ${goldPulse})` : '#8f6a40';
+      ctx.fillRect(px, py, pw, ph);
+      ctx.fillStyle = isTarget ? '#fff7c2' : '#62b846';
+      ctx.fillRect(px, py, pw, 1.5);
+      if (isTarget) {
+        ctx.fillStyle = '#ffe066';
+        ctx.fillText(String(p.padId), px + pw * 0.5, Math.max(mm.y + 9, py - 1));
+      }
+    }
+
+    // Current 3D camera viewport rectangle
+    const visW = this.visibleHalfW || 52;
+    const visH = this.visibleHalfH || 30;
+    const vx0 = mm.x + ((this.camX - visW) / SCALE + HALF_W) * mm.scaleX;
+    const vx1 = mm.x + ((this.camX + visW) / SCALE + HALF_W) * mm.scaleX;
+    const vy0 = mm.y + (HALF_H - (this.camY + visH) / SCALE) * mm.scaleY;
+    const vy1 = mm.y + (HALF_H - (this.camY - visH) / SCALE) * mm.scaleY;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(vx0, vy0, Math.max(4, vx1 - vx0), Math.max(4, vy1 - vy0));
+
+    // Active enemies
+    ctx.fillStyle = '#c870ff';
+    for (const e of engine.enemies) {
+      ctx.beginPath();
+      ctx.arc(mm.x + e.x * mm.scaleX, mm.y + e.y * mm.scaleY, 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Waiting / entering / swimming passengers
+    const pPulse = 2.4 + Math.sin(this.animTime * 7) * 0.45;
+    for (const ps of engine.passengers) {
+      if (ps.state !== 'waiting' && ps.state !== 'entering' && ps.state !== 'swimming') continue;
+      const urgent = ps.state === 'swimming' || ps.panic;
+      ctx.fillStyle = urgent ? '#ff4d3b' : '#55f07c';
+      ctx.beginPath();
+      ctx.arc(mm.x + ps.x * mm.scaleX, mm.y + (ps.y - 8) * mm.scaleY, urgent ? pPulse + 0.5 : pPulse, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Living choppers
+    for (const h of engine.choppers) {
+      if (!h.alive) continue;
+      const hx = mm.x + h.x * mm.scaleX;
+      const hy = mm.y + h.y * mm.scaleY;
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = h.playerIndex === 0 ? '#ffae2b' : '#34d4ff';
+      ctx.beginPath();
+      ctx.arc(hx, hy, 2.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.restore();
+  }
+
   _projectTo2D(wx, wy, wz = 0) {
     const ow = this.overlayWidth || WORLD_W;
     const oh = this.overlayHeight || WORLD_H;
@@ -1858,39 +1972,131 @@ export class ThreeRenderer {
     const oh = this.overlayHeight || WORLD_H;
     ctx.clearRect(0, 0, ow, oh);
 
-    // 1. Golden arrow pointing at delivery destination platforms (with off-screen edge clamping)
-    const targetPads = new Set();
-    for (const h of engine.choppers) {
-      if (h.alive && h.passenger) targetPads.add(h.passenger.toPad);
-    }
-    for (const p of engine.level.platforms) {
-      if (!targetPads.has(p.padId)) continue;
-      const pt = this._projectTo2D(p.x + p.w - 28, p.y - 46 + Math.sin(this.animTime * 6) * 5, 0);
-      ctx.save();
-      ctx.fillStyle = '#ffe066';
-      ctx.strokeStyle = '#3b1e08';
-      ctx.lineWidth = 2.5;
-      if (pt.x < 22) {
-        ctx.translate(22, clamp(pt.y, 70, Math.max(70, oh - 90)));
-        ctx.rotate(Math.PI * 0.5);
-      } else if (pt.x > ow - 22) {
-        ctx.translate(ow - 22, clamp(pt.y, 70, Math.max(70, oh - 90)));
-        ctx.rotate(-Math.PI * 0.5);
-      } else {
-        ctx.translate(pt.x, clamp(pt.y, 56, Math.max(56, oh - 84)));
+    // 1. 360-degree off-screen waypoint pointers & on-screen golden destination chevron
+    if (engine.state === 'playing') {
+      const hudBottom = this._getHudBottomPx();
+      const topMargin = Math.max(hudBottom + 18, 76);
+      const botMargin = Math.max(96, oh * 0.14);
+      const margins = { left: 34, right: 42, top: topMargin, bottom: botMargin };
+      const waypoints = collectNavigationWaypoints(engine);
+      const focusHeli = (engine.choppers || []).find((h) => h.alive) || (engine.choppers || [])[0];
+      const placedEdges = [];
+
+      ctx.font = '800 11px "Trebuchet MS", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (const wp of waypoints) {
+        const yOff = wp.kind === 'destination' ? wp.y - 20 + Math.sin(this.animTime * 6) * 5 : wp.y;
+        const pt = this._projectTo2D(wp.x, yOff, 0.5);
+        const ind = computeOffscreenIndicator(pt, ow, oh, margins);
+
+        if (!ind.offscreen) {
+          if (wp.kind === 'destination') {
+            ctx.save();
+            ctx.translate(pt.x, pt.y);
+            ctx.fillStyle = '#ffe066';
+            ctx.strokeStyle = '#3b1e08';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(0, 12);
+            ctx.lineTo(-10, -2);
+            ctx.lineTo(-4, -2);
+            ctx.lineTo(-4, -12);
+            ctx.lineTo(4, -12);
+            ctx.lineTo(4, -2);
+            ctx.lineTo(10, -2);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+          continue;
+        }
+
+        // De-overlap edge indicators along the border tangent
+        let ix = ind.x;
+        let iy = ind.y;
+        const tx = -Math.sin(ind.angle);
+        const ty = Math.cos(ind.angle);
+        for (let step = 0; step < 4; step++) {
+          const clash = placedEdges.some((pe) => Math.hypot(pe.x - ix, pe.y - iy) < 32);
+          if (!clash) break;
+          const sign = step % 2 === 0 ? 1 : -1;
+          const mag = (Math.floor(step / 2) + 1) * 32;
+          ix = clamp(ind.x + tx * mag * sign, margins.left, ow - margins.right);
+          iy = clamp(ind.y + ty * mag * sign, margins.top, oh - margins.bottom);
+        }
+        placedEdges.push({ x: ix, y: iy });
+
+        const distM = focusHeli ? Math.max(1, Math.round(Math.hypot(wp.x - focusHeli.x, wp.y - focusHeli.y) / 18)) : 0;
+        const baseLbl = engine.lang === 'en' ? wp.labelEn : wp.labelPt;
+        const text = wp.kind === 'destination'
+          ? `★ ${baseLbl}${distM ? ` · ${distM}m` : ''}`
+          : wp.kind === 'sos'
+            ? `${baseLbl}${distM ? ` ${distM}m` : ''}`
+            : `● ${baseLbl}${distM ? ` · ${distM}m` : ''}`;
+
+        const pulse = 0.86 + 0.14 * Math.sin(this.animTime * 9);
+        let bg = '#4ad970';
+        let fg = '#0f2614';
+        let border = '#16381d';
+        if (wp.kind === 'sos') {
+          bg = '#ff473a';
+          fg = '#fff5e6';
+          border = '#4f0c07';
+        } else if (wp.kind === 'destination') {
+          bg = '#ffd447';
+          fg = '#291504';
+          border = '#4f2c08';
+        } else if (wp.panic) {
+          bg = '#ff6e40';
+          fg = '#fff8e6';
+          border = '#4d1909';
+        }
+
+        // Directional arrowhead pointing outward toward the off-screen target
+        const tipX = ix + Math.cos(ind.angle) * 14;
+        const tipY = iy + Math.sin(ind.angle) * 14;
+        ctx.save();
+        ctx.globalAlpha = wp.kind === 'passenger' && !wp.panic ? 0.94 : pulse;
+        ctx.translate(tipX, tipY);
+        ctx.rotate(ind.angle);
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(8, 0);
+        ctx.lineTo(-5, -6);
+        ctx.lineTo(-5, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Compact pill anchored slightly inward from the tip
+        const tw = Math.ceil(ctx.measureText(text).width + 14);
+        const ph = 20;
+        const inwardX = ix - Math.cos(ind.angle) * 16;
+        const inwardY = iy - Math.sin(ind.angle) * 10;
+        const bx = clamp(inwardX - tw * 0.5, 6, Math.max(6, ow - tw - 6));
+        const by = clamp(inwardY - ph * 0.5, Math.max(8, topMargin - 10), Math.max(8, oh - ph - 8));
+
+        ctx.save();
+        ctx.globalAlpha = wp.kind === 'passenger' && !wp.panic ? 0.94 : pulse;
+        ctx.fillStyle = bg;
+        ctx.strokeStyle = border;
+        ctx.lineWidth = 1.8;
+        drawRoundedRect(ctx, bx, by, tw, ph, 10);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = fg;
+        ctx.fillText(text, bx + tw * 0.5, by + ph * 0.5 + 0.5);
+        ctx.restore();
       }
-      ctx.beginPath();
-      ctx.moveTo(0, 12);
-      ctx.lineTo(-10, -2);
-      ctx.lineTo(-4, -2);
-      ctx.lineTo(-4, -12);
-      ctx.lineTo(4, -12);
-      ctx.lineTo(4, -2);
-      ctx.lineTo(10, -2);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-      ctx.restore();
+
+      // Live prehistoric valley minimap
+      this._drawMinimap(ctx, engine, ow, oh, hudBottom);
     }
 
     // 2. Passenger speech bubbles
