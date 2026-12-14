@@ -1079,6 +1079,17 @@ input {
   animation: introSceneZoom 3.2s ease-out forwards;
 }
 
+.intro-ugh-icon {
+  width: clamp(120px, 28vw, 188px);
+  height: clamp(120px, 28vw, 188px);
+  border-radius: 26px;
+  border: 4px solid #ffe08a;
+  box-shadow: 0 12px 32px rgba(40, 18, 4, 0.7), 0 0 24px rgba(255, 214, 102, 0.75);
+  margin-bottom: 12px;
+  object-fit: cover;
+  animation: introPopIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .intro-ugh-title {
   font-size: clamp(64px, 16vw, 124px);
   font-weight: 900;

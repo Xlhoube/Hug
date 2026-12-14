@@ -60,7 +60,9 @@ jobs:
       - name: Sync Capacitor Android
         run: |
           npx cap sync android
-          test -s android/app/src/main/assets/public/intro.mp4
+          test -s android/app/src/main/assets/public/bros99-intro.mp4
+          test -s android/app/src/main/assets/public/ugh-intro.mp4
+          test -s android/app/src/main/assets/public/icon-512.png
 
       - name: Decode signing keystore from secret
         env:

@@ -782,29 +782,24 @@ function finishIntro() {
   }
 }
 
-function startFallbackIntro() {
+function runClipFallback(clip, onDone) {
+  if (!introActive) return;
   if (!ui.introFallback || !ui.introFallbackBros || !ui.introFallbackUgh) {
-    finishIntro();
+    onDone();
     return;
   }
   if (ui.introVideo) ui.introVideo.classList.add('hidden');
   ui.introFallback.classList.remove('hidden');
-  ui.introFallbackBros.classList.remove('hidden');
-  ui.introFallbackUgh.classList.add('hidden');
-  if (ui.introStagePill) ui.introStagePill.textContent = 'BROS99 STUDIOS';
+  const isBros = clip.fallbackKey === 'bros';
+  ui.introFallbackBros.classList.toggle('hidden', !isBros);
+  ui.introFallbackUgh.classList.toggle('hidden', isBros);
+  if (ui.introStagePill) ui.introStagePill.textContent = clip.label;
 
   introFallbackTimers.push(
     setTimeout(() => {
       if (!introActive) return;
-      ui.introFallbackBros.classList.add('hidden');
-      ui.introFallbackUgh.classList.remove('hidden');
-      if (ui.introStagePill) ui.introStagePill.textContent = 'UGH! RESGATE PRÉ-HISTÓRICO';
-    }, 2800)
-  );
-  introFallbackTimers.push(
-    setTimeout(() => {
-      finishIntro();
-    }, 6000)
+      onDone();
+    }, clip.fallbackMs)
   );
 }
 
@@ -813,74 +808,116 @@ function playIntroSequence() {
   clearIntroTimers();
   introActive = true;
   ui.overlayIntro.classList.remove('hidden', 'fade-out');
-  if (ui.introStagePill) ui.introStagePill.textContent = 'BROS99 STUDIOS';
-
-  const video = ui.introVideo;
-  if (!video) {
-    startFallbackIntro();
-    return;
-  }
-
-  if (ui.introFallback) ui.introFallback.classList.add('hidden');
-  video.classList.remove('hidden');
-  video.muted = true;
-  video.defaultMuted = true;
-  video.setAttribute('muted', '');
-  video.playsInline = true;
-  video.setAttribute('playsinline', '');
-  video.setAttribute('webkit-playsinline', '');
-  video.autoplay = true;
-  video.currentTime = 0;
   if (ui.btnIntroSound) ui.btnIntroSound.classList.add('hidden');
 
-  const sources = ['./intro.mp4', './public/intro.mp4', 'intro.mp4', 'public/intro.mp4'];
-  let playAttemptedForIdx = -1;
-
-  const tryPlayCurrent = (idx) => {
-    if (!introActive || playAttemptedForIdx === idx) return;
-    playAttemptedForIdx = idx;
-    const p = video.play();
-    if (p && typeof p.catch === 'function') {
-      p.catch((err) => {
-        if (!introActive) return;
-        if (err && err.name === 'NotAllowedError') {
-          startFallbackIntro();
-        }
-      });
+  const clips = [
+    {
+      label: '1/2 · BROS99 STUDIOS',
+      fallbackKey: 'bros',
+      fallbackMs: 2800,
+      sources: ['./bros99-intro.mp4', './public/bros99-intro.mp4', 'bros99-intro.mp4', 'public/bros99-intro.mp4']
+    },
+    {
+      label: '2/2 · UGH! RESGATE PRÉ-HISTÓRICO',
+      fallbackKey: 'ugh',
+      fallbackMs: 3200,
+      sources: ['./ugh-intro.mp4', './public/ugh-intro.mp4', 'ugh-intro.mp4', 'public/ugh-intro.mp4']
     }
-  };
+  ];
 
-  const tryLoadSource = (idx) => {
+  const video = ui.introVideo;
+
+  const playClip = (clipIdx) => {
     if (!introActive) return;
-    if (idx >= sources.length) {
-      startFallbackIntro();
+    clearIntroTimers();
+    if (clipIdx >= clips.length) {
+      finishIntro();
       return;
     }
-    video.onloadeddata = () => tryPlayCurrent(idx);
-    video.oncanplay = () => tryPlayCurrent(idx);
-    video.onerror = () => tryLoadSource(idx + 1);
-    video.src = sources[idx];
-    video.load();
-  };
 
-  video.onended = () => finishIntro();
-  video.ontimeupdate = () => {
-    if (!ui.introStagePill) return;
-    ui.introStagePill.textContent =
-      video.currentTime >= 3.0 ? 'UGH! RESGATE PRÉ-HISTÓRICO' : 'BROS99 STUDIOS';
-  };
+    const clip = clips[clipIdx];
+    if (ui.introStagePill) ui.introStagePill.textContent = clip.label;
 
-  tryLoadSource(0);
+    if (!video) {
+      runClipFallback(clip, () => playClip(clipIdx + 1));
+      return;
+    }
 
-  introFallbackTimers.push(
-    setTimeout(() => {
-      if (!introActive) return;
-      const fallbackHidden = !ui.introFallback || ui.introFallback.classList.contains('hidden');
-      if (fallbackHidden && (video.readyState < 2 || (video.paused && video.currentTime === 0))) {
-        startFallbackIntro();
+    if (ui.introFallback) ui.introFallback.classList.add('hidden');
+    video.classList.remove('hidden');
+    video.muted = true;
+    video.defaultMuted = true;
+    video.setAttribute('muted', '');
+    video.playsInline = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.autoplay = true;
+
+    let clipSettled = false;
+    let playAttemptedForIdx = -1;
+
+    const advanceToNext = () => {
+      if (!introActive || clipSettled) return;
+      clipSettled = true;
+      clearIntroTimers();
+      playClip(clipIdx + 1);
+    };
+
+    const fallbackClip = () => {
+      if (!introActive || clipSettled) return;
+      clipSettled = true;
+      clearIntroTimers();
+      try {
+        video.pause();
+      } catch {
+        // ignore pause errors
       }
-    }, 2200)
-  );
+      runClipFallback(clip, () => playClip(clipIdx + 1));
+    };
+
+    const tryPlayCurrent = (srcIdx) => {
+      if (!introActive || clipSettled || playAttemptedForIdx === srcIdx) return;
+      playAttemptedForIdx = srcIdx;
+      const p = video.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch((err) => {
+          if (!introActive || clipSettled) return;
+          if (err && err.name === 'NotAllowedError') {
+            fallbackClip();
+          }
+        });
+      }
+    };
+
+    const tryLoadSource = (srcIdx) => {
+      if (!introActive || clipSettled) return;
+      if (srcIdx >= clip.sources.length) {
+        fallbackClip();
+        return;
+      }
+      video.onloadeddata = () => tryPlayCurrent(srcIdx);
+      video.oncanplay = () => tryPlayCurrent(srcIdx);
+      video.onerror = () => tryLoadSource(srcIdx + 1);
+      video.src = clip.sources[srcIdx];
+      video.load();
+    };
+
+    video.onended = advanceToNext;
+    video.ontimeupdate = null;
+    tryLoadSource(0);
+
+    introFallbackTimers.push(
+      setTimeout(() => {
+        if (!introActive || clipSettled) return;
+        const fallbackHidden = !ui.introFallback || ui.introFallback.classList.contains('hidden');
+        if (fallbackHidden && (video.readyState < 2 || (video.paused && video.currentTime === 0))) {
+          fallbackClip();
+        }
+      }, 2200)
+    );
+  };
+
+  playClip(0);
 }
 
 if (ui.btnSkipIntro) {

@@ -55,8 +55,11 @@ const server = http.createServer((req, res) => {
     relPath = fs.existsSync(distFile) ? '/dist/ugh-remake.html' : '/index.html';
   } else if (relPath.endsWith('/')) {
     relPath += 'index.html';
-  } else if (relPath === '/intro.mp4' && !fs.existsSync(path.join(rootDir, 'intro.mp4'))) {
-    relPath = '/public/intro.mp4';
+  } else if (
+    (relPath === '/bros99-intro.mp4' || relPath === '/ugh-intro.mp4' || relPath === '/icon-512.png') &&
+    !fs.existsSync(path.join(rootDir, relPath.slice(1)))
+  ) {
+    relPath = '/public' + relPath;
   }
 
   const safePath = path.resolve(rootDir, '.' + (relPath.startsWith('/') ? relPath : '/' + relPath));

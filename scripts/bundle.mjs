@@ -43,15 +43,19 @@ export async function buildBundle() {
   fs.mkdirSync(wwwDir, { recursive: true });
   fs.writeFileSync(path.join(wwwDir, 'index.html'), bundledHtml, 'utf8');
 
-  const introSrc = path.join(rootDir, 'public', 'intro.mp4');
-  if (fs.existsSync(introSrc)) {
-    fs.copyFileSync(introSrc, path.join(distDir, 'intro.mp4'));
-    fs.copyFileSync(introSrc, path.join(wwwDir, 'intro.mp4'));
+  const publicAssets = ['bros99-intro.mp4', 'ugh-intro.mp4', 'icon-512.png'];
+  for (const fileName of publicAssets) {
+    const srcFile = path.join(rootDir, 'public', fileName);
+    if (fs.existsSync(srcFile)) {
+      fs.copyFileSync(srcFile, path.join(distDir, fileName));
+      fs.copyFileSync(srcFile, path.join(wwwDir, fileName));
+    }
   }
 
-  const iconSrc = path.join(rootDir, 'public', 'icon-512.png');
-  if (fs.existsSync(iconSrc)) {
-    fs.copyFileSync(iconSrc, path.join(wwwDir, 'icon-512.png'));
+  for (const stale of [path.join(distDir, 'intro.mp4'), path.join(wwwDir, 'intro.mp4')]) {
+    if (fs.existsSync(stale)) {
+      fs.unlinkSync(stale);
+    }
   }
 
   return { bundleJsPath, outPath, combinedJs, bundledHtml };

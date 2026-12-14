@@ -473,8 +473,16 @@ test('Remotion intro and update modal are wired into index.html and bundled outp
   assert.ok(html.includes('id="overlay-update"'), 'index.html must include #overlay-update');
   assert.ok(html.includes('12 Níveis'), 'index.html must advertise 12 Níveis');
 
-  assert.ok(fs.existsSync(path.resolve('dist', 'intro.mp4')), 'dist/intro.mp4 must exist after bundle');
-  assert.ok(fs.existsSync(path.resolve('www', 'intro.mp4')), 'www/intro.mp4 must exist for Capacitor Android APK');
+  for (const dir of ['dist', 'www']) {
+    for (const asset of ['bros99-intro.mp4', 'ugh-intro.mp4', 'icon-512.png']) {
+      const p = path.resolve(dir, asset);
+      assert.ok(fs.existsSync(p), `${dir}/${asset} must exist after bundle`);
+      assert.ok(fs.statSync(p).size > 0, `${dir}/${asset} must be non-empty`);
+    }
+  }
+
+  const ughComp = fs.readFileSync(path.resolve('remotion', 'UghGameIntro.tsx'), 'utf8');
+  assert.ok(ughComp.includes("staticFile('icon-512.png')"), 'UghGameIntro.tsx must embed icon-512.png');
 });
 
 test('Android native AppUpdater plugin, security hardening, and CI Node 24 config are in place', () => {
@@ -505,6 +513,8 @@ test('Android native AppUpdater plugin, security hardening, and CI Node 24 confi
 
   const workflow = fs.readFileSync(path.resolve('.github', 'workflows', 'release-apk.yml'), 'utf8');
   assert.ok(workflow.includes("node-version: '24'"), 'CI workflow must use Node 24 for Capacitor CLI 9');
+  assert.ok(workflow.includes('bros99-intro.mp4'), 'CI workflow must verify bros99-intro.mp4 in Android assets');
+  assert.ok(workflow.includes('ugh-intro.mp4'), 'CI workflow must verify ugh-intro.mp4 in Android assets');
 });
 
 test('Special left-to-right village expedition levels scroll cameraX horizontally beyond WORLD_W', () => {

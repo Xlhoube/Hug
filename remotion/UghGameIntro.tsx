@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 const EMBERS = Array.from({ length: 38 }, (_, i) => ({
   id: i,
@@ -28,6 +28,8 @@ export const UghGameIntro: React.FC = () => {
   const titleOpacity = interpolate(frame, [8, 24], [0, 1], { extrapolateRight: 'clamp' });
   const glow = interpolate(frame, [16, 75], [6, 42], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const chopperHover = Math.sin(frame * 0.22) * 8;
+  const iconTilt = Math.sin(frame * 0.12) * 1.4;
+  const iconSheenX = interpolate(frame, [24, 72], [-280, 320], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const fadeIn = interpolate(frame, [0, 12], [0, 1], { extrapolateRight: 'clamp' });
   const fadeOut = interpolate(frame, [durationInFrames - 12, durationInFrames], [1, 0], {
     extrapolateLeft: 'clamp',
@@ -87,32 +89,45 @@ export const UghGameIntro: React.FC = () => {
         >
           <div
             style={{
-              transform: `translateY(${chopperHover}px) scale(${0.8 + 0.25 * titlePop})`,
+              position: 'relative',
+              width: 248,
+              height: 248,
+              borderRadius: 48,
+              overflow: 'hidden',
+              border: '5px solid #ffe08a',
+              transform: `translateY(${chopperHover}px) scale(${0.78 + 0.22 * titlePop}) rotate(${iconTilt}deg)`,
               opacity: titleOpacity,
-              filter: `drop-shadow(0 0 ${glow * 0.6}px rgba(255, 224, 128, 0.85))`
+              boxShadow: `0 18px 48px rgba(40, 18, 4, 0.72), 0 0 ${glow}px rgba(255, 214, 102, 0.9)`
             }}
           >
-            <svg viewBox="0 0 120 74" width="210" height="130" fill="none">
-              <ellipse cx="60" cy="12" rx="48" ry="6" fill="#9AE854" fillOpacity="0.38" />
-              <rect x="14" y="10" width="92" height="4" rx="2" fill="#5CC43E" stroke="#1E110A" strokeWidth="2" />
-              <rect x="57" y="6" width="6" height="16" rx="2" fill="#D89B48" stroke="#1E110A" strokeWidth="2" />
-              <path d="M22 36 L44 30 L44 48 L22 40 Z" fill="#C98A3E" stroke="#1E110A" strokeWidth="2" />
-              <path d="M14 28 L24 34 L22 44 L14 40 Z" fill="#E63928" stroke="#1E110A" strokeWidth="2" />
-              <path d="M44 48 L48 24 L76 24 L84 48 Z" stroke="#E5B15E" strokeWidth="4" strokeLinejoin="round" />
-              <rect x="42" y="46" width="44" height="6" rx="3" fill="#B87634" stroke="#1E110A" strokeWidth="2" />
-              <circle cx="66" cy="30" r="8" fill="#EBB78A" stroke="#1E110A" strokeWidth="2" />
-              <rect x="58" y="25" width="16" height="4" rx="1.5" fill="#E63928" />
-              <rect x="60" y="38" width="12" height="9" rx="3" fill="#F29B2E" stroke="#1E110A" strokeWidth="2" />
-              <path d="M36 60 L88 60 Q98 60 102 52" stroke="#8C521E" strokeWidth="5" strokeLinecap="round" />
-            </svg>
+            <Img
+              src={staticFile('icon-512.png')}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover'
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                top: -40,
+                left: '50%',
+                width: 90,
+                height: 340,
+                background: 'linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent)',
+                transform: `translateX(${iconSheenX}px) rotate(22deg)`,
+                pointerEvents: 'none'
+              }}
+            />
           </div>
 
           <div
             style={{
-              marginTop: -8,
+              marginTop: 14,
               transform: `scale(${0.75 + 0.25 * titlePop})`,
               opacity: titleOpacity,
-              fontSize: 132,
+              fontSize: 118,
               fontWeight: 900,
               letterSpacing: '0.08em',
               lineHeight: 0.92,
