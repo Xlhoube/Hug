@@ -21,6 +21,9 @@ export const MAX_STAMINA = 100;
 export const PEDAL_STAMINA_DRAIN = 8.5;
 export const REST_STAMINA_REGEN = 10;
 export const FRUIT_STAMINA_GAIN = 45;
+export const BOOST_STAMINA_GAIN = 70;
+export const BOOST_TURBO_DURATION = 6.5;
+export const BOOST_HEALTH_GAIN = 1;
 
 export const HELI_W = 46;
 export const HELI_H = 34;
@@ -259,14 +262,19 @@ export const I18N = {
     rule1: 'Pedala para ganhar altitude e aterra suavemente (indicador verde) junto aos passageiros.',
     rule2: 'Leva cada passageiro até à plataforma com o número que ele grita no balão de fala.',
     rule3: 'Se um passageiro cair à água, paira logo acima dele para o içar com a corda de salvamento!',
-    rule4: 'Apanha pedras e larga-as nas árvores para fazer cair fruta (recupera fôlego) ou atordoar dinossauros!',
+    rule4: 'Apanha pedras para abanar fruta ou atordoar dinossauros, e recolhe boosts de vida ♥ e fôlego ⚡ pelo ar!',
     padPrefix: 'Plat.',
     shoutHelp: 'SOCORRO!',
     shoutWater: 'ÁGUA!',
     shoutPad: 'PARA',
     shoutThanks: 'OBRIGADO!',
+    shoutHoist: 'IÇA!',
     shoutOof: 'AI!',
     shoutStone: 'PEDRA!',
+    boostHealth: '+1 VIDA!',
+    boostHealthFull: 'CASCO CHEIO +250',
+    boostStamina: 'FÔLEGO TURBO!',
+    introTapHint: 'Toca no ecrã para avançar',
     chiefTag: 'Chefe Pesado',
     elderTag: 'Ancião',
     kidTag: 'Jovem',
@@ -346,14 +354,19 @@ export const I18N = {
     rule1: 'Pedal up to lift off and touch down gently (green landing bar) beside waiting passengers.',
     rule2: 'Fly each passenger to the numbered platform shown in their speech bubble.',
     rule3: 'If someone falls in the flood, hover just above them to hoist them up with the rescue rope!',
-    rule4: 'Grab stones and drop them on trees for stamina fruit, or bonk dinosaurs to stun them!',
+    rule4: 'Grab stones to shake trees or bonk dinosaurs, and collect ♥ life and ⚡ stamina boosts in mid-air!',
     padPrefix: 'Pad',
     shoutHelp: 'HELP!',
     shoutWater: 'WATER!',
     shoutPad: 'TO',
     shoutThanks: 'THANKS!',
+    shoutHoist: 'PULL UP!',
     shoutOof: 'OOF!',
     shoutStone: 'ROCK!',
+    boostHealth: '+1 HULL!',
+    boostHealthFull: 'FULL HULL +250',
+    boostStamina: 'STAMINA TURBO!',
+    introTapHint: 'Tap anywhere to continue',
     chiefTag: 'Heavy Chief',
     elderTag: 'Elder',
     kidTag: 'Kid',

@@ -177,6 +177,8 @@ export class ThreeRenderer {
     this.cloudMaxX = 62;
     this.skyMat = null;
     this.waterSurfaceMat = null;
+    this.waterFrontMat = null;
+    this.waterFrontCrest = null;
     this.waterGroup = null;
     this.waterfallMat = null;
     this.waterfallGroup = null;
@@ -194,6 +196,7 @@ export class ThreeRenderer {
     this.enemyMap = new Map();
     this.stoneMap = new Map();
     this.fruitMap = new Map();
+    this.boostMap = new Map();
     this.particlePool = [];
     this.rainLines = null;
     this.rainPositions = null;
@@ -565,6 +568,12 @@ export class ThreeRenderer {
         block.receiveShadow = true;
         this.levelGroup.add(block);
       }
+      for (let m = -24; m <= 18; m += 7) {
+        const rib = new Mesh(new BoxGeometry(1.4, 0.38, 4.6), cliffMat);
+        rib.position.set(cliffX - side * 2.1, m, 2.2);
+        rib.receiveShadow = true;
+        this.levelGroup.add(rib);
+      }
     }
 
     // 7. Animated 3D Waterfall in background canyon
@@ -880,6 +889,8 @@ export class ThreeRenderer {
         uFoam: { value: foamCol }
       },
       transparent: true,
+      depthWrite: false,
+      fog: false,
       side: DoubleSide,
       vertexShader: `
         uniform float uTime;
@@ -888,8 +899,8 @@ export class ThreeRenderer {
         void main() {
           vUv = uv;
           vec3 pos = position;
-          float w1 = sin(pos.x * 0.38 + uTime * 2.4) * 0.35;
-          float w2 = cos(pos.x * 0.72 - uTime * 3.1 + pos.y * 0.25) * 0.20;
+          float w1 = sin(pos.x * 0.38 + uTime * 2.4) * 0.28;
+          float w2 = cos(pos.x * 0.72 - uTime * 3.1 + pos.y * 0.25) * 0.16;
           pos.z += w1 + w2;
           vWave = w1 + w2;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
@@ -905,36 +916,66 @@ export class ThreeRenderer {
         void main() {
           float depthFade = clamp(vUv.y, 0.0, 1.0);
           vec3 base = mix(uWaterBot, uWaterTop, depthFade * 0.85 + 0.15);
-          float crest = smoothstep(0.18, 0.48, vWave);
-          float frontFoam = smoothstep(0.06, 0.0, vUv.y);
-          vec3 col = mix(base, uFoam, max(crest * 0.45, frontFoam * 0.88));
+          float crest = smoothstep(0.16, 0.44, vWave);
+          float frontFoam = smoothstep(0.08, 0.0, vUv.y);
+          vec3 col = mix(base, uFoam, max(crest * 0.48, frontFoam * 0.92));
           gl_FragColor = vec4(col, 0.84);
         }
       `
     });
 
-    const surface = new Mesh(new PlaneGeometry(span3D, 26, Math.max(56, Math.round(span3D * 0.3)), 10), this.waterSurfaceMat);
+    const surface = new Mesh(new PlaneGeometry(span3D, 24, Math.max(56, Math.round(span3D * 0.3)), 10), this.waterSurfaceMat);
     surface.rotation.x = -Math.PI * 0.5;
-    surface.position.set(worldCenter3D, 0, -2);
+    surface.position.set(0, 0, -8.65);
 
-    const waterFrontBody = new Mesh(
-      new PlaneGeometry(span3D, 120),
-      new MeshBasicMaterial({
-        color: waterBotCol,
-        transparent: true,
-        opacity: 0.78,
-        depthWrite: false
-      })
+    this.waterFrontMat = new ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uWaterTop: { value: waterTopCol },
+        uWaterBot: { value: waterBotCol },
+        uFoam: { value: foamCol }
+      },
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform vec3 uWaterTop;
+        uniform vec3 uWaterBot;
+        uniform vec3 uFoam;
+        varying vec2 vUv;
+        void main() {
+          float topBand = smoothstep(0.90, 1.0, vUv.y);
+          vec3 base = mix(uWaterBot, uWaterTop, pow(vUv.y, 1.65));
+          float caustic = sin(vUv.x * 95.0 + uTime * 3.1 + sin(vUv.y * 42.0)) *
+                          cos(vUv.y * 160.0 - uTime * 2.4);
+          float bubbles = smoothstep(0.45, 0.92, caustic) * smoothstep(0.70, 1.0, vUv.y);
+          float foamLip = smoothstep(0.992, 0.999, vUv.y);
+          vec3 col = mix(base, uFoam, max(bubbles * 0.48, foamLip * 0.88));
+          float alpha = mix(0.68, 0.54, topBand);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    const waterFrontBody = new Mesh(new PlaneGeometry(span3D, 130, 1, 1), this.waterFrontMat);
+    waterFrontBody.position.set(0, -65, 3.35);
+
+    this.waterFrontCrest = new Mesh(
+      new BoxGeometry(span3D, 0.42, 0.42),
+      new MeshBasicMaterial({ color: foamCol, transparent: true, opacity: 0.96, fog: false })
     );
-    waterFrontBody.position.set(worldCenter3D, -60, 8.8);
+    this.waterFrontCrest.position.set(0, 0.06, 3.42);
 
-    const frontCrest = new Mesh(
-      new BoxGeometry(span3D, 0.32, 0.5),
-      new MeshBasicMaterial({ color: foamCol, transparent: true, opacity: 0.85 })
-    );
-    frontCrest.position.set(worldCenter3D, 0.08, 8.85);
-
-    wGroup.add(surface, waterFrontBody, frontCrest);
+    wGroup.add(surface, waterFrontBody, this.waterFrontCrest);
+    wGroup.position.set(worldCenter3D, to3DY(level.initialWaterY), 0);
     this.waterGroup = wGroup;
     this.levelGroup.add(wGroup);
   }
@@ -1502,6 +1543,54 @@ export class ThreeRenderer {
     return { root, kind: 'sneeze', cheekL, cheekR, cheekMat, blastGroup, blastMat };
   }
 
+  _buildBoostMesh(boostType) {
+    const root = new Group();
+    const isHealth = boostType === 'health';
+
+    const haloMat = new MeshBasicMaterial({
+      color: isHealth ? '#ff8fa3' : '#ffe866',
+      transparent: true,
+      opacity: 0.82
+    });
+    const halo = new Mesh(new TorusGeometry(1.05, 0.08, 8, 24), haloMat);
+    root.add(halo);
+
+    if (isHealth) {
+      const heartMat = new MeshStandardMaterial({
+        color: '#ff3358',
+        emissive: '#b80c2e',
+        emissiveIntensity: 0.72,
+        roughness: 0.22,
+        metalness: 0.12
+      });
+      const lobeL = new Mesh(new SphereGeometry(0.45, 10, 8), heartMat);
+      lobeL.position.set(-0.31, 0.24, 0);
+      const lobeR = new Mesh(new SphereGeometry(0.45, 10, 8), heartMat);
+      lobeR.position.set(0.31, 0.24, 0);
+      const tip = new Mesh(new ConeGeometry(0.68, 0.92, 10), heartMat);
+      tip.rotation.z = Math.PI;
+      tip.position.set(0, -0.22, 0);
+      root.add(lobeL, lobeR, tip);
+    } else {
+      const gemMat = new MeshStandardMaterial({
+        color: '#4dff88',
+        emissive: '#14b848',
+        emissiveIntensity: 0.78,
+        roughness: 0.18,
+        metalness: 0.22
+      });
+      const gem = new Mesh(new OctahedronGeometry(0.68, 0), gemMat);
+      gem.scale.set(0.84, 1.24, 0.84);
+      const sparkMat = new MeshBasicMaterial({ color: '#fff3a8' });
+      const spark = new Mesh(new OctahedronGeometry(0.32, 0), sparkMat);
+      spark.position.set(0, 0.85, 0);
+      root.add(gem, spark);
+    }
+
+    this.entityGroup.add(root);
+    return { root, halo };
+  }
+
   _syncChopper(heli, dt) {
     let view = this.chopperMap.get(heli);
     if (!view) {
@@ -1548,11 +1637,12 @@ export class ThreeRenderer {
     view.stoneMesh.visible = Boolean(heli.carryingStone);
 
     if (heli.rescueRopeLen > 0) {
-      const len3d = heli.rescueRopeLen * SCALE;
+      const cableLen = Math.max(0.45, heli.rescueRopeLen * SCALE - 1.35);
       view.ropeGroup.visible = true;
-      view.ropeLine.scale.y = len3d;
-      view.ropeLine.position.y = -len3d * 0.5;
-      view.ropeHook.position.y = -len3d;
+      view.ropeGroup.rotation.z = heli.tilt;
+      view.ropeLine.scale.y = cableLen;
+      view.ropeLine.position.y = -cableLen * 0.5;
+      view.ropeHook.position.y = -cableLen;
     } else {
       view.ropeGroup.visible = false;
     }
@@ -1591,15 +1681,24 @@ export class ThreeRenderer {
       view.root.visible = !hidden;
       if (hidden) continue;
 
-      const bob = p.state === 'swimming'
-        ? Math.sin(this.animTime * 5 + p.bobPhase) * 0.25
-        : Math.abs(Math.sin(this.animTime * 4.5 + p.bobPhase)) * 0.22;
-      const shakeX = p.panic ? Math.sin(this.animTime * 28) * 0.14 : 0;
-      view.root.position.set(to3DX(p.x) + shakeX, to3DY(p.y) + bob, 0.55);
+      if (p.state === 'hoisting') {
+        const swing = Math.sin(this.animTime * 9 + p.bobPhase) * 0.12;
+        view.root.position.set(to3DX(p.x), to3DY(p.y) - 1.45, 0.45);
+        view.root.rotation.z = swing;
+        view.armL.rotation.z = 3.0;
+        view.armR.rotation.z = -3.0;
+      } else {
+        view.root.rotation.z = 0;
+        const bob = p.state === 'swimming'
+          ? Math.sin(this.animTime * 5 + p.bobPhase) * 0.25
+          : Math.abs(Math.sin(this.animTime * 4.5 + p.bobPhase)) * 0.22;
+        const shakeX = p.panic ? Math.sin(this.animTime * 28) * 0.14 : 0;
+        view.root.position.set(to3DX(p.x) + shakeX, to3DY(p.y) + bob, 0.55);
 
-      const wave = Math.sin(this.animTime * (p.panic ? 14 : 6) + p.bobPhase) * 0.65;
-      view.armL.rotation.z = 2.4 + wave;
-      view.armR.rotation.z = -2.4 - wave;
+        const wave = Math.sin(this.animTime * (p.panic ? 14 : 6) + p.bobPhase) * 0.65;
+        view.armL.rotation.z = 2.4 + wave;
+        view.armR.rotation.z = -2.4 - wave;
+      }
     }
 
     // 3. Dinosaurs
@@ -1714,6 +1813,29 @@ export class ThreeRenderer {
       mesh.position.set(to3DX(f.x), to3DY(f.y) + bob, 0.45);
     }
 
+    // 5b. Collectible Life & Stamina Boosts
+    const activeBoosts = new Set((engine.boosts || []).filter((b) => b.active));
+    for (const [k, view] of this.boostMap.entries()) {
+      if (!activeBoosts.has(k)) {
+        this._disposeGroup(view.root);
+        this.entityGroup.remove(view.root);
+        this.boostMap.delete(k);
+      }
+    }
+    for (const b of activeBoosts) {
+      let view = this.boostMap.get(b);
+      if (!view) {
+        view = this._buildBoostMesh(b.type);
+        this.boostMap.set(b, view);
+      }
+      view.root.position.set(to3DX(b.x), to3DY(b.y), 0.65);
+      view.root.rotation.y = this.animTime * 2.2 + (b.bobPhase || 0);
+      view.halo.rotation.x = Math.sin(this.animTime * 2.8) * 0.45;
+      view.halo.rotation.y = this.animTime * 1.9;
+      const pulse = 1.0 + Math.sin(this.animTime * 6.5 + (b.bobPhase || 0)) * 0.12;
+      view.root.scale.setScalar(pulse);
+    }
+
     // 6. Tree remaining hanging fruits sync
     for (const tf of this.treeFruitGroups) {
       const rem = tf.tree.fruits || 0;
@@ -1788,8 +1910,14 @@ export class ThreeRenderer {
     if (this.waterSurfaceMat) {
       this.waterSurfaceMat.uniforms.uTime.value = this.animTime;
     }
+    if (this.waterFrontMat) {
+      this.waterFrontMat.uniforms.uTime.value = this.animTime;
+    }
     if (this.waterGroup) {
       this.waterGroup.position.y = to3DY(engine.waterY);
+    }
+    if (this.waterFrontCrest) {
+      this.waterFrontCrest.position.y = 0.06 + Math.sin(this.animTime * 3.5) * 0.12;
     }
     if (this.waterfallMat && this.waterfallMist) {
       this.waterfallMat.uniforms.uTime.value = this.animTime;
@@ -2107,11 +2235,13 @@ export class ThreeRenderer {
       if (p.state === 'aboard' || p.state === 'delivered' || p.state === 'spawning') continue;
       const text = p.state === 'swimming'
         ? 'SOS!'
-        : p.shoutText || `${engine.lang === 'en' ? 'PAD' : 'PARA'} ${p.toPad}!`;
+        : p.state === 'hoisting'
+          ? (p.shoutText || engine.t('shoutHoist'))
+          : p.shoutText || `${engine.lang === 'en' ? 'PAD' : 'PARA'} ${p.toPad}!`;
       const pos = this._projectTo2D(p.x, p.y - 46, 0.6);
       const tw = ctx.measureText(text).width + 18;
       if (pos.x < -tw || pos.x > ow + tw) continue;
-      const bx = clamp(pos.x - tw * 0.5, 8, Math.max(8, ow - tw - 8));
+      const bx = clamp(pos.x - tw * 0.5, 8, Math.max(8, ow - tw - 22));
       const by = clamp(pos.y - 14, 56, Math.max(56, oh - 90));
 
       ctx.save();
@@ -2126,9 +2256,21 @@ export class ThreeRenderer {
       ctx.restore();
     }
 
-    // 3. Chopper landing safety chevron & low stamina warning
+    // 3. Chopper landing safety chevron, turbo badge & low stamina warning
     for (const h of engine.choppers) {
-      if (!h.alive || h.landed) continue;
+      if (!h.alive) continue;
+      if (h.staminaBoostTimer > 0) {
+        const tPos = this._projectTo2D(h.x, h.y - 36, 0.6);
+        ctx.save();
+        ctx.fillStyle = '#7dff9c';
+        ctx.strokeStyle = '#14331a';
+        ctx.lineWidth = 3;
+        ctx.font = '900 11px "Trebuchet MS", sans-serif';
+        ctx.strokeText('TURBO', tPos.x, tPos.y);
+        ctx.fillText('TURBO', tPos.x, tPos.y);
+        ctx.restore();
+      }
+      if (h.landed) continue;
       const hp = this._projectTo2D(h.x, h.y + HELI_H * 0.5 + 14, 0.5);
       if (h.vy > 35) {
         let color = '#55e070';
@@ -2172,22 +2314,30 @@ export class ThreeRenderer {
       ctx.restore();
     }
 
-    // 5. Right-edge flood altitude indicator bar
+    // 5. Right-edge rising flood altitude indicator bar
     const barX = ow - 14;
     const barTop = 64;
     const barBot = Math.max(barTop + 40, oh - 84);
     const barH = barBot - barTop;
     const ratio = clamp((engine.level.initialWaterY - engine.waterY) / Math.max(1, engine.level.initialWaterY - engine.level.maxWaterY), 0, 1);
     ctx.save();
-    ctx.fillStyle = 'rgba(18, 12, 8, 0.55)';
-    ctx.strokeStyle = '#8a6842';
+    ctx.fillStyle = 'rgba(18, 12, 8, 0.62)';
+    ctx.strokeStyle = '#a68256';
     ctx.lineWidth = 1.5;
     drawRoundedRect(ctx, barX, barTop, 7, barH, 3);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = ratio > 0.72 ? '#ff6248' : '#34d4e6';
-    const fillH = Math.max(4, barH * ratio);
+    const fillH = Math.max(6, barH * ratio);
+    ctx.fillStyle = ratio > 0.72 ? '#ff6248' : '#34e0f2';
     ctx.fillRect(barX + 1.5, barBot - fillH, 4, fillH);
+    const markY = barBot - fillH;
+    ctx.fillStyle = '#e8ffff';
+    ctx.beginPath();
+    ctx.moveTo(barX - 5, markY);
+    ctx.lineTo(barX, markY - 4);
+    ctx.lineTo(barX, markY + 4);
+    ctx.closePath();
+    ctx.fill();
     ctx.restore();
   }
 

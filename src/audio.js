@@ -10,65 +10,84 @@ const D4 = 62, E4 = 64, F4 = 65, G4 = 67, A4 = 69, Bb4 = 70, B4 = 71, C5 = 72;
 const D5 = 74, E5 = 76, F5 = 77, G5 = 79, A5 = 81;
 const D2 = 38, F2 = 41, G2 = 43, A2 = 45, Bb2 = 46, C3 = 48;
 
-// Title theme (64 16th-note steps = 4 bars of upbeat Stone-Age marimba groove)
+// Title theme (64 steps = 4 relaxed bars in warm D Dorian midrange)
 const TITLE_LEAD = [
-  D5, REST, A4, D5,  F5, REST, D5, C5,  A4, REST, G4, A4,  C5, REST, A4, REST,
-  D5, REST, A4, D5,  F5, REST, G5, F5,  E5, REST, C5, A4,  D5, REST, REST, REST,
-  F5, REST, D5, C5,  D5, REST, A4, G4,  A4, REST, C5, D5,  E5, REST, C5, REST,
-  G5, REST, F5, E5,  D5, REST, C5, A4,  G4, REST, A4, C5,  D5, REST, REST, REST
+  D4, REST, REST, F4,  A4, REST, G4, REST,  F4, REST, D4, REST,  C4, REST, REST, REST,
+  D4, REST, REST, F4,  G4, REST, A4, REST,  G4, REST, E4, REST,  D4, REST, REST, REST,
+  F4, REST, REST, A4,  C5, REST, A4, REST,  G4, REST, F4, REST,  E4, REST, C4, REST,
+  D4, REST, F4, REST,  A4, REST, G4, REST,  E4, REST, C4, REST,  D4, REST, REST, REST
 ];
 
 const TITLE_BASS = [
-  D2, REST, D3, REST,  D2, REST, D3, REST,  C3, REST, C4, REST,  A2, REST, A3, REST,
-  D2, REST, D3, REST,  Bb2, REST, Bb3, REST, C3, REST, A2, REST,  D2, REST, A2, REST,
-  F2, REST, F3, REST,  D2, REST, D3, REST,  A2, REST, A3, REST,  C3, REST, C4, REST,
-  G2, REST, G3, REST,  Bb2, REST, A2, REST, G2, REST, A2, REST,  D2, REST, D3, REST
+  D3, REST, REST, REST,  A3, REST, REST, REST,  C3, REST, REST, REST,  G3, REST, REST, REST,
+  D3, REST, REST, REST,  Bb2, REST, REST, REST, C3, REST, REST, REST,  D3, REST, REST, REST,
+  F3, REST, REST, REST,  C3, REST, REST, REST,  G3, REST, REST, REST,  C3, REST, REST, REST,
+  Bb2, REST, REST, REST, G2, REST, REST, REST,  A2, REST, REST, REST,  D3, REST, REST, REST
 ];
 
-// Gameplay theme (128 16th-note steps = 8 bars A-B-A-C inspired by 1992 Amiga TFMX prehistoric grooves)
+const TITLE_CHORDS = {
+  0: [D3, F3, A3, C4],
+  16: [D3, F3, A3],
+  24: [Bb2, D3, F3, A3],
+  32: [F3, A3, C4],
+  40: [G3, Bb3, D4],
+  48: [Bb2, D3, F3],
+  56: [A2, C3, E3, G3],
+  60: [D3, F3, A3]
+};
+
+// Gameplay theme (128 steps = 8 relaxed, lyrical tropical groove bars with open space)
 const GAME_LEAD = [
-  // Bar 1 (A1)
-  D5, REST, F5, REST,  D5, C5, A4, REST,  G4, A4, C5, REST,  A4, REST, G4, REST,
+  // Bar 1
+  D4, REST, F4, REST,  A4, REST, REST, G4,  F4, REST, D4, REST,  REST, REST, C4, REST,
   // Bar 2
-  D5, REST, F5, G5,    A5, REST, G5, F5,  E5, REST, C5, E5,  D5, REST, REST, REST,
-  // Bar 3 (A2)
-  D5, REST, F5, REST,  D5, C5, A4, G4,    F4, G4, A4, C5,    D5, REST, A4, REST,
+  D4, REST, F4, REST,  G4, REST, A4, REST,  G4, REST, REST, REST, REST, REST, REST, REST,
+  // Bar 3
+  A4, REST, C5, REST,  D5, REST, C5, REST,  A4, REST, G4, REST,  F4, REST, REST, REST,
   // Bar 4
-  Bb4, REST, D5, C5,   A4, REST, G4, F4,  E4, G4, A4, C5,    D5, REST, REST, REST,
-  // Bar 5 (B - Bridge with upbeat bounce)
-  F5, REST, F5, E5,    D5, REST, C5, D5,  E5, REST, G5, E5,  C5, REST, A4, REST,
+  G4, REST, A4, REST,  F4, REST, D4, REST,  E4, REST, REST, C4,  D4, REST, REST, REST,
+  // Bar 5 (B - gentle sunlit bridge)
+  F4, REST, A4, REST,  C5, REST, REST, A4,  G4, REST, E4, REST,  C4, REST, REST, REST,
   // Bar 6
-  G5, REST, F5, E5,    D5, REST, C5, A4,  Bb4, REST, D5, F5, E5, REST, C5, REST,
-  // Bar 7 (C - Heroic climb)
-  A4, C5, D5, E5,      F5, REST, D5, F5,  G5, REST, E5, C5,  D5, REST, A4, REST,
+  D4, REST, F4, REST,  Bb4, REST, A4, REST, G4, REST, E4, REST,  REST, REST, REST, REST,
+  // Bar 7
+  A4, REST, G4, REST,  F4, REST, E4, REST,  D4, REST, F4, REST,  G4, REST, A4, REST,
   // Bar 8
-  Bb4, D5, F5, REST,   G5, F5, E5, C5,    A4, REST, G4, A4,  D5, REST, REST, REST
+  F4, REST, D4, REST,  E4, REST, C4, REST,  D4, REST, REST, REST, REST, REST, REST, REST
 ];
 
 const GAME_BASS = [
-  D2, REST, D3, D2,  REST, D3, D2, REST,  C3, REST, C4, C3,  REST, A2, G2, REST,
-  D2, REST, D3, D2,  REST, D3, F2, G2,    A2, REST, C3, A2,  D2, REST, A2, REST,
-  D2, REST, D3, D2,  REST, D3, D2, REST,  F2, REST, F3, F2,  D2, REST, A2, REST,
-  Bb2, REST, Bb3, Bb2, G2, REST, G3, G2,  A2, REST, A3, C3,  D2, REST, D3, A2,
-  F2, REST, F3, F2,  D2, REST, D3, D2,    C3, REST, C4, C3,  A2, REST, A3, A2,
-  G2, REST, G3, G2,  D2, REST, D3, D2,    Bb2, REST, Bb3, Bb2, C3, REST, A2, REST,
-  D2, REST, D3, D2,  F2, REST, F3, F2,    C3, REST, C4, C3,  D2, REST, A2, REST,
-  Bb2, REST, Bb3, Bb2, G2, REST, C3, C4,  A2, REST, A3, A2,  D2, REST, D3, REST
+  D3, REST, REST, REST,  A3, REST, REST, REST,  C3, REST, REST, REST,  A2, REST, REST, REST,
+  D3, REST, REST, REST,  Bb2, REST, REST, REST, G2, REST, REST, REST,  A2, REST, REST, REST,
+  F3, REST, REST, REST,  C3, REST, REST, REST,  D3, REST, REST, REST,  Bb2, REST, REST, REST,
+  G2, REST, REST, REST,  Bb2, REST, REST, REST, A2, REST, REST, REST,  D3, REST, REST, REST,
+  F3, REST, REST, REST,  C3, REST, REST, REST,  E3, REST, REST, REST,  C3, REST, REST, REST,
+  D3, REST, REST, REST,  Bb2, REST, REST, REST, C3, REST, REST, REST,  A2, REST, REST, REST,
+  D3, REST, REST, REST,  F3, REST, REST, REST,  Bb2, REST, REST, REST, G2, REST, REST, REST,
+  D3, REST, REST, REST,  A2, REST, REST, REST,  D3, REST, REST, REST,  A2, REST, REST, REST
 ];
 
 const GAME_FLUTE = [
-  // Bars 1-2: subtle calls
-  REST, REST, REST, REST, REST, REST, REST, REST, A4, REST, REST, REST, D5, REST, REST, REST,
-  REST, REST, REST, REST, F5, REST, REST, REST,   C5, REST, REST, REST, A4, REST, REST, REST,
-  // Bars 3-4
-  REST, REST, REST, REST, A4, REST, REST, REST,   C5, REST, REST, REST, D5, REST, REST, REST,
-  D5, REST, REST, REST,   C5, REST, REST, REST,   A4, REST, REST, REST, D5, REST, REST, REST,
-  // Bars 5-8: soaring Stone-Age pan flute melody
-  A5, REST, G5, F5,       A5, REST, F5, D5,       G5, REST, E5, C5,     E5, REST, REST, REST,
-  Bb4, REST, A5, G5, F5, REST, D5, REST,     D5, REST, F5, G5,     E5, REST, REST, REST,
-  D5, REST, F5, A5,       D5, REST, A5, REST,     E5, REST, G5, E5,     F5, REST, D5, REST,
-  D5, REST, Bb4, D5,      E5, REST, C5, G4,       A4, REST, C5, E5,     D5, REST, REST, REST
+  REST, REST, REST, REST, REST, REST, REST, REST, REST, REST, REST, REST, A4, REST, G4, REST,
+  REST, REST, REST, REST, REST, REST, REST, REST, C5, REST, A4, REST,   D4, REST, REST, REST,
+  REST, REST, REST, REST, REST, REST, REST, REST, D4, REST, F4, REST,   A4, REST, REST, REST,
+  REST, REST, REST, REST, REST, REST, REST, REST, G4, REST, E4, REST,   D4, REST, REST, REST,
+  REST, REST, REST, REST, REST, REST, REST, REST, C5, REST, A4, REST,   G4, REST, REST, REST,
+  REST, REST, REST, REST, REST, REST, REST, REST, D4, REST, G4, REST,   E4, REST, REST, REST,
+  REST, REST, REST, REST, REST, REST, REST, REST, A4, REST, C5, REST,   A4, REST, REST, REST,
+  REST, REST, REST, REST, REST, REST, REST, REST, A4, REST, G4, REST,   D4, REST, REST, REST
 ];
+
+const GAME_CHORDS = {
+  0: [D3, F3, A3],
+  16: [G3, Bb3, D4],
+  32: [F3, A3, C4],
+  48: [G3, Bb3, D4],
+  64: [F3, A3, C4],
+  80: [Bb2, D3, F3],
+  96: [D3, F3, A3],
+  112: [A2, C3, E3]
+};
 
 export class SoundEngine {
   constructor() {
@@ -77,6 +96,8 @@ export class SoundEngine {
     this.makeupGain = null;
     this.limiter = null;
     this.musicGain = null;
+    this.musicBus = null;
+    this.musicFilter = null;
     this.sfxGain = null;
     this.noiseBuffer = null;
 
@@ -118,7 +139,7 @@ export class SoundEngine {
         preComp.release.value = 0.14;
 
         this.makeupGain = this.ctx.createGain();
-        this.makeupGain.gain.value = 1.65;
+        this.makeupGain.gain.value = 1.55;
 
         this.limiter = this.ctx.createDynamicsCompressor();
         this.limiter.threshold.value = -1.5;
@@ -131,7 +152,18 @@ export class SoundEngine {
         this.master.gain.value = this.masterVolume;
 
         this.musicGain = this.ctx.createGain();
-        this.musicGain.gain.value = this.musicEnabled ? 0.85 : 0;
+        this.musicGain.gain.value = this.musicEnabled ? 0.78 : 0;
+
+        if (typeof this.ctx.createBiquadFilter === 'function') {
+          this.musicFilter = this.ctx.createBiquadFilter();
+          this.musicFilter.type = 'lowpass';
+          this.musicFilter.frequency.value = 1850;
+          this.musicFilter.Q.value = 0.6;
+          this.musicFilter.connect(this.musicGain);
+          this.musicBus = this.musicFilter;
+        } else {
+          this.musicBus = this.musicGain;
+        }
 
         this.sfxGain = this.ctx.createGain();
         this.sfxGain.gain.value = this.sfxEnabled ? 1.0 : 0;
@@ -190,7 +222,7 @@ export class SoundEngine {
   setMusicEnabled(enabled) {
     this.musicEnabled = Boolean(enabled);
     if (this.musicGain && this.ctx) {
-      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.85 : 0, this.ctx.currentTime, 0.04);
+      this.musicGain.gain.setTargetAtTime(this.musicEnabled ? 0.78 : 0, this.ctx.currentTime, 0.04);
     }
     if (!this.musicEnabled) {
       this._stopScheduler();
@@ -255,8 +287,8 @@ export class SoundEngine {
     const lookAhead = 0.12;
     while (this.nextNoteTime < this.ctx.currentTime + lookAhead) {
       this._scheduleStep(this.stepIndex, this.nextNoteTime);
-      const baseBpm = this.currentTrack === 'title' ? 124 : 132 + this.tension * 26;
-      const stepDur = 60 / baseBpm / 4; // 16th note
+      const baseBpm = this.currentTrack === 'title' ? 94 : 104 + this.tension * 12;
+      const stepDur = 60 / baseBpm / 4; // relaxed 16th groove
       this.nextNoteTime += stepDur;
       const len = this.currentTrack === 'title' ? TITLE_LEAD.length : GAME_LEAD.length;
       this.stepIndex = (this.stepIndex + 1) % len;
@@ -267,62 +299,84 @@ export class SoundEngine {
     const isTitle = this.currentTrack === 'title';
     const leadArr = isTitle ? TITLE_LEAD : GAME_LEAD;
     const bassArr = isTitle ? TITLE_BASS : GAME_BASS;
-    const leadNote = leadArr[step % leadArr.length];
+    const chords = isTitle ? TITLE_CHORDS : GAME_CHORDS;
+    const sIdx = step % leadArr.length;
+    const leadNote = leadArr[sIdx];
     const bassNote = bassArr[step % bassArr.length];
 
+    if (chords[sIdx]) {
+      this._playWarmPad(chords[sIdx], t, isTitle ? 0.95 : 0.85, 0.055);
+    }
     if (leadNote > 0) {
-      this._playMarimba(midiToFreq(leadNote), t, 0.16, 0.44);
+      this._playMarimba(midiToFreq(leadNote), t, 0.28, 0.18);
     }
     if (bassNote > 0) {
-      this._playPrehistoricBass(midiToFreq(bassNote), t, 0.18, 0.48);
+      this._playPrehistoricBass(midiToFreq(bassNote), t, 0.34, 0.22);
     }
     if (!isTitle) {
       const fluteNote = GAME_FLUTE[step % GAME_FLUTE.length];
       if (fluteNote > 0) {
-        this._playPanFlute(midiToFreq(fluteNote), t, 0.26, 0.28);
+        this._playPanFlute(midiToFreq(fluteNote), t, 0.38, 0.11);
       }
     }
 
-    // Tribal percussion groove
+    // Gentle organic wooden groove (no harsh piercing hits)
     const barStep = step % 16;
-    if (barStep === 0 || barStep === 6 || barStep === 10) {
-      this._playLogDrum(t, barStep === 0 ? 115 : 148, barStep === 0 ? 0.52 : 0.36);
+    if (barStep === 0 || barStep === 10) {
+      this._playLogDrum(t, barStep === 0 ? 92 : 108, barStep === 0 ? 0.22 : 0.14);
     }
     if (barStep === 4 || barStep === 12) {
-      this._playBongo(t, 240, 0.34);
+      this._playBongo(t, 168, 0.11);
     }
-    if (barStep === 7 || barStep === 14 || (this.tension > 0.55 && barStep % 4 === 2)) {
-      this._playBongo(t, 310, 0.24);
+    if (barStep === 3 || barStep === 7 || barStep === 11 || barStep === 15) {
+      this._playShaker(t, 0.028);
     }
-    if (barStep % 2 === 1) {
-      this._playShaker(t, barStep === 3 || barStep === 11 ? 0.16 : 0.10);
-    }
-    if (!isTitle && this.tension > 0.65 && (barStep === 15 || barStep === 8)) {
-      this._playWoodblock(t, 0.24);
+  }
+
+  _playWarmPad(midiNotes, t, dur, vol) {
+    const out = this.musicBus || this.musicGain;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(750, t);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.11);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    lp.connect(gain);
+    gain.connect(out);
+
+    for (const m of midiNotes) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(midiToFreq(m), t);
+      osc.connect(lp);
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
     }
   }
 
   _playMarimba(freq, t, dur, vol) {
+    const out = this.musicBus || this.musicGain;
     const osc = this.ctx.createOscillator();
     const harm = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
-    osc.type = 'triangle';
+    osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, t);
     harm.type = 'sine';
-    harm.frequency.setValueAtTime(freq * 4, t);
+    harm.frequency.setValueAtTime(freq * 2, t);
 
     const harmGain = this.ctx.createGain();
-    harmGain.gain.setValueAtTime(0.34, t);
-    harmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    harmGain.gain.setValueAtTime(0.14, t);
+    harmGain.gain.exponentialRampToValueAtTime(0.001, t + 0.035);
 
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.006);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.012);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
     osc.connect(gain);
     harm.connect(harmGain);
     harmGain.connect(gain);
-    gain.connect(this.musicGain);
+    gain.connect(out);
 
     osc.start(t);
     harm.start(t);
@@ -331,30 +385,32 @@ export class SoundEngine {
   }
 
   _playPrehistoricBass(freq, t, dur, vol) {
+    const out = this.musicBus || this.musicGain;
     const osc = this.ctx.createOscillator();
     const filter = this.ctx.createBiquadFilter();
     const gain = this.ctx.createGain();
 
-    osc.type = 'sawtooth';
+    osc.type = 'triangle';
     osc.frequency.setValueAtTime(freq, t);
 
     filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(620, t);
-    filter.frequency.exponentialRampToValueAtTime(220, t + dur);
+    filter.frequency.setValueAtTime(340, t);
+    filter.frequency.exponentialRampToValueAtTime(160, t + dur);
 
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.01);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
     osc.connect(filter);
     filter.connect(gain);
-    gain.connect(this.musicGain);
+    gain.connect(out);
 
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
 
   _playPanFlute(freq, t, dur, vol) {
+    const out = this.musicBus || this.musicGain;
     const osc = this.ctx.createOscillator();
     const vib = this.ctx.createOscillator();
     const vibGain = this.ctx.createGain();
@@ -363,18 +419,18 @@ export class SoundEngine {
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, t);
     vib.type = 'sine';
-    vib.frequency.setValueAtTime(5.5, t);
-    vibGain.gain.setValueAtTime(4.5, t);
+    vib.frequency.setValueAtTime(4.2, t);
+    vibGain.gain.setValueAtTime(1.8, t);
 
     vib.connect(vibGain);
     vibGain.connect(osc.frequency);
 
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.035);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.06);
     gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
 
     osc.connect(gain);
-    gain.connect(this.musicGain);
+    gain.connect(out);
 
     osc.start(t);
     vib.start(t);
@@ -383,71 +439,60 @@ export class SoundEngine {
   }
 
   _playLogDrum(t, startFreq, vol) {
+    const out = this.musicBus || this.musicGain;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(startFreq, t);
-    osc.frequency.exponentialRampToValueAtTime(44, t + 0.13);
+    osc.frequency.exponentialRampToValueAtTime(44, t + 0.14);
 
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
 
     osc.connect(gain);
-    gain.connect(this.musicGain);
+    gain.connect(out);
     osc.start(t);
-    osc.stop(t + 0.16);
+    osc.stop(t + 0.17);
   }
 
   _playBongo(t, freq, vol) {
-    const osc = this.ctx.createOscillator();
-    const gain = this.ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(freq, t);
-    osc.frequency.exponentialRampToValueAtTime(freq * 0.56, t + 0.09);
-
-    gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.004);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.1);
-
-    osc.connect(gain);
-    gain.connect(this.musicGain);
-    osc.start(t);
-    osc.stop(t + 0.11);
-  }
-
-  _playWoodblock(t, vol) {
+    const out = this.musicBus || this.musicGain;
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(920, t);
-    osc.frequency.exponentialRampToValueAtTime(760, t + 0.05);
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.62, t + 0.09);
+
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.002);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+
     osc.connect(gain);
-    gain.connect(this.musicGain);
+    gain.connect(out);
     osc.start(t);
-    osc.stop(t + 0.07);
+    osc.stop(t + 0.12);
   }
 
   _playShaker(t, vol) {
     if (!this.noiseBuffer) return;
+    const out = this.musicBus || this.musicGain;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
-    const hp = this.ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.setValueAtTime(5200, t);
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2600, t);
+    bp.Q.value = 0.8;
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.0001, t);
-    gain.gain.linearRampToValueAtTime(vol, t + 0.003);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
 
-    src.connect(hp);
-    hp.connect(gain);
-    gain.connect(this.musicGain);
+    src.connect(bp);
+    bp.connect(gain);
+    gain.connect(out);
     src.start(t);
-    src.stop(t + 0.05);
+    src.stop(t + 0.06);
   }
 
   // Continuous helicopter pedal/rotor sound
@@ -660,6 +705,23 @@ export class SoundEngine {
     this._tone(880, 1175, 0.15, 'triangle', 0.46, 0.12);
   }
 
+  playRopeLatch() {
+    this._tone(340, 520, 0.08, 'triangle', 0.36, 0);
+    this._tone(520, 680, 0.09, 'sine', 0.30, 0.05);
+  }
+
+  playBoostHealth() {
+    this._tone(523.25, 659.25, 0.10, 'sine', 0.38, 0);
+    this._tone(659.25, 783.99, 0.10, 'sine', 0.38, 0.07);
+    this._tone(783.99, 1046.5, 0.18, 'triangle', 0.42, 0.14);
+  }
+
+  playBoostStamina() {
+    this._tone(392.0, 587.33, 0.08, 'triangle', 0.36, 0);
+    this._tone(587.33, 783.99, 0.08, 'triangle', 0.36, 0.05);
+    this._tone(783.99, 1174.66, 0.16, 'sine', 0.40, 0.10);
+  }
+
   playDinoBonk() {
     this._tone(260, 580, 0.08, 'triangle', 0.56, 0);
     this._tone(580, 180, 0.18, 'sine', 0.46, 0.05);
@@ -667,8 +729,8 @@ export class SoundEngine {
   }
 
   playPteroScreech() {
-    this._tone(980, 1480, 0.10, 'sawtooth', 0.34, 0);
-    this._tone(1480, 820, 0.14, 'sawtooth', 0.30, 0.09);
+    this._tone(680, 960, 0.10, 'triangle', 0.22, 0);
+    this._tone(960, 580, 0.13, 'triangle', 0.20, 0.09);
   }
 
   playTriceraCharge() {

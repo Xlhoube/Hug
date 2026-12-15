@@ -35,6 +35,8 @@ const PALETTES = {
   triceraAngry: { k: '#1e110a', g: '#c94c2c', G: '#f07b51', d: '#872814', f: '#6b1c0b', w: '#fff3cc', s: '#a6351a' },
   sneeze: { k: '#1e110a', g: '#6f9442', G: '#9ec95f', d: '#476326', r: '#e67367', w: '#ffffff' },
   fruit: { k: '#1e110a', r: '#d9411e', o: '#ff7833', w: '#fff3c4', g: '#59b336' },
+  boostHealth: { k: '#1e110a', r: '#e63b4e', R: '#a81c2e', w: '#ffd9df' },
+  boostStamina: { k: '#1e110a', g: '#28a84e', G: '#6dff92', y: '#ffe866' },
   stone: { k: '#1e110a', d: '#595650', m: '#858178', l: '#b8b3a8' },
   torch: { k: '#1e110a', b: '#9e632b', d: '#593414', r: '#e64a19', o: '#ffa726', y: '#fff59d' }
 };
@@ -227,6 +229,7 @@ export class GameRenderer {
     this._drawStonePiles(ctx, engine.stonePiles);
     this._drawTrees(ctx, engine.trees, biome);
     this._drawFruits(ctx, engine.fruits);
+    this._drawBoosts(ctx, engine.boosts || []);
     this._drawEnemies(ctx, engine.enemies);
     this._drawPassengers(ctx, engine.passengers, engine);
     this._drawStones(ctx, engine.stones);
@@ -538,6 +541,26 @@ export class GameRenderer {
     }
   }
 
+  _drawBoosts(ctx, boosts) {
+    if (!boosts || boosts.length === 0) return;
+    for (const b of boosts) {
+      if (!b.active) continue;
+      const isHealth = b.type === 'health';
+      const spr = bakeSprite(
+        isHealth ? 'boostHealth' : 'boostStamina',
+        isHealth ? PALETTES.boostHealth : PALETTES.boostStamina
+      );
+      const bx = this._px(b.x);
+      const by = this._px(b.y);
+      const pulse = 5 + Math.round(Math.sin(this.animTime * 6 + b.bobPhase));
+      ctx.fillStyle = isHealth ? 'rgba(255, 90, 120, 0.25)' : 'rgba(110, 255, 145, 0.26)';
+      ctx.fillRect(bx - pulse, by - pulse, pulse * 2 + 1, pulse * 2 + 1);
+      if (spr) {
+        ctx.drawImage(spr, bx - 4, by - 4);
+      }
+    }
+  }
+
   _drawStones(ctx, stones) {
     const spr = bakeSprite('stone', PALETTES.stone);
     if (!spr) return;
@@ -604,13 +627,15 @@ export class GameRenderer {
 
       const key = p.type === 'elder' ? 'passengerElder' : (p.type === 'heavy' ? 'passengerHeavy' : (p.type === 'kid' ? 'passengerKid' : 'passengerNormal'));
       const pal = PALETTES[key.replace('passenger', '').toLowerCase()] || PALETTES.normal;
-      const frame = (p.state === 'waiting' || p.state === 'swimming') && Math.floor(this.animTime * (p.panic ? 8 : 4) + p.id) % 2 === 1 ? '1' : '0';
+      const frame = (p.state === 'waiting' || p.state === 'swimming' || p.state === 'hoisting') && Math.floor(this.animTime * (p.panic ? 8 : 4) + p.id) % 2 === 1 ? '1' : '0';
       const spr = bakeSprite(key + frame, pal, false);
       if (spr) {
         if (p.state === 'swimming') {
           ctx.drawImage(spr, 0, 0, 12, 10, px - 6, py - 9, 12, 10);
           ctx.fillStyle = '#e8ffff';
           ctx.fillRect(px - 6, py + 1, 12, 1);
+        } else if (p.state === 'hoisting') {
+          ctx.drawImage(spr, px - 6, py - 4);
         } else {
           ctx.drawImage(spr, px - 6, py - 16);
         }
@@ -624,11 +649,11 @@ export class GameRenderer {
         ctx.fillRect(px - 8, py - 17, Math.round(16 * ratio), 1);
       }
 
-      if (p.shoutText && (p.shoutTimer > 0 || p.state === 'waiting' || p.state === 'swimming')) {
+      if (p.shoutText && (p.shoutTimer > 0 || p.state === 'waiting' || p.state === 'swimming' || p.state === 'hoisting')) {
         const text = p.shoutText || `${engine.t('shoutPad')} ${p.toPad}!`;
         const tw = Math.max(14, measurePixelText(text) + 6);
         const bx = Math.max((tw >> 1) + 4, Math.min(PIX_W - (tw >> 1) - 4, px));
-        const by = py - 24;
+        const by = p.state === 'hoisting' ? py - 14 : py - 24;
 
         ctx.fillStyle = p.panic ? '#b02318' : '#3a2410';
         ctx.fillRect(bx - (tw >> 1) - 1, by - 5, tw + 2, 11);
@@ -646,14 +671,16 @@ export class GameRenderer {
       const hx = this._px(heli.x);
       const hy = this._px(heli.y) + Math.round(heli.skidCompress * 1.5);
 
-      // Rescue rope
+      // Rescue rope & hook
       if (heli.rescueRopeLen > 4) {
         const rLen = this._px(heli.rescueRopeLen);
         const ry0 = hy + this._px(HELI_H * 0.4);
         for (let ry = ry0; ry < hy + rLen; ry++) {
-          ctx.fillStyle = ry % 2 === 0 ? '#d8a65a' : '#6e4019';
+          ctx.fillStyle = ry % 2 === 0 ? '#f0c472' : '#7a471b';
           ctx.fillRect(hx, ry, 1, 1);
         }
+        ctx.fillStyle = '#ffe585';
+        ctx.fillRect(hx - 1, hy + rLen, 3, 2);
       }
 
       // Diegetic landing speed guide bar

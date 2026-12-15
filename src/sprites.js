@@ -503,6 +503,32 @@ export const SPRITE_GRIDS = {
     '..kkk..'
   ],
 
+  // 9x9 Life Heart Boost
+  boostHealth: [
+    '.kk...kk.',
+    'krrk.kRRk',
+    'rwwrrkRRr',
+    'rwrrrrRRr',
+    'krrrrrrRk',
+    '.krrrrrk.',
+    '..krrrk..',
+    '...krk...',
+    '....k....'
+  ],
+
+  // 9x9 Stamina Energy Boost
+  boostStamina: [
+    '..kkkkk..',
+    '.kGGGGgk.',
+    'kGGyyGggk',
+    'kGyyGGGGk',
+    'kGGGGyygk',
+    'kggGyyGgk',
+    '.kgggggk.',
+    '..kkkkk..',
+    '.........'
+  ],
+
   // 7x6 Single Stone
   stone: [
     '..kkk..',

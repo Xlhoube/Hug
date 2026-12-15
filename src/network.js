@@ -99,14 +99,22 @@ export function createStateSnapshot(engine) {
       a: h.alive ? 1 : 0,
       l: h.landed ? 1 : 0,
       cs: h.carryingStone ? 1 : 0,
-      rp: Math.round(h.rescueRopeLen)
+      rp: Math.round(h.rescueRopeLen),
+      sb: h.staminaBoostTimer > 0 ? 1 : 0
     })),
     passengers: engine.passengers.map((p) => ({
       x: Math.round(p.x),
       y: Math.round(p.y),
       s: p.state,
       pn: p.panic ? 1 : 0
-    }))
+    })),
+    boosts: (engine.boosts || [])
+      .filter((b) => b.active)
+      .map((b) => ({
+        x: Math.round(b.x),
+        y: Math.round(b.y),
+        t: b.type
+      }))
   };
 }
 
@@ -139,6 +147,7 @@ export function applyStateSnapshot(engine, snap) {
       h.landed = Boolean(s.l);
       h.carryingStone = Boolean(s.cs);
       h.rescueRopeLen = s.rp;
+      if (s.sb !== undefined) h.staminaBoostTimer = s.sb ? 1 : 0;
     }
   }
 
@@ -151,6 +160,20 @@ export function applyStateSnapshot(engine, snap) {
       p.state = sp.s;
       p.panic = Boolean(sp.pn);
     }
+  }
+
+  if (Array.isArray(snap.boosts) && Array.isArray(engine.boosts)) {
+    engine.boosts = snap.boosts.map((sb) => ({
+      x: sb.x,
+      y: sb.y,
+      baseY: sb.y,
+      type: sb.t,
+      r: 14,
+      active: true,
+      bobPhase: 0,
+      life: 28,
+      permanent: true
+    }));
   }
 }
 

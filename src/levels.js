@@ -10,7 +10,7 @@ export const LEVELS = [
     tipEn: 'Pedal gently, touch down softly on platforms, and carry each passenger to their requested pad!',
     initialWaterY: 560,
     maxWaterY: 260,
-    waterRiseSpeed: 2.5,
+    waterRiseSpeed: 4.2,
     windBase: 0,
     rain: false,
     spawnP1: { x: 165, y: 444 },
@@ -23,6 +23,10 @@ export const LEVELS = [
     obstacles: [],
     trees: [{ x: 495, y: 345, fruits: 3 }],
     stonePiles: [{ x: 120, y: 465 }],
+    boosts: [
+      { x: 335, y: 290, type: 'stamina' },
+      { x: 615, y: 270, type: 'health' }
+    ],
     enemies: [],
     geysers: [],
     passengers: [
@@ -43,7 +47,7 @@ export const LEVELS = [
     tipEn: 'Pick up stones to knock fruit from trees or bonk the patrolling pterodactyl!',
     initialWaterY: 560,
     maxWaterY: 235,
-    waterRiseSpeed: 3.0,
+    waterRiseSpeed: 4.4,
     windBase: 0,
     rain: false,
     spawnP1: { x: 155, y: 448 },
@@ -57,6 +61,10 @@ export const LEVELS = [
     obstacles: [],
     trees: [{ x: 468, y: 295, fruits: 3 }],
     stonePiles: [{ x: 102, y: 470 }, { x: 725, y: 420 }],
+    boosts: [
+      { x: 305, y: 370, type: 'stamina' },
+      { x: 635, y: 230, type: 'health' }
+    ],
     enemies: [
       { type: 'pterodactyl', x: 520, y: 210, minX: 250, maxX: 830, speed: 95, amp: 20 }
     ],
@@ -80,7 +88,7 @@ export const LEVELS = [
     tipEn: 'Watch out when landing near the Triceratops! Drop a stone on it to stun it first.',
     initialWaterY: 560,
     maxWaterY: 220,
-    waterRiseSpeed: 3.4,
+    waterRiseSpeed: 4.5,
     windBase: 6,
     rain: false,
     spawnP1: { x: 145, y: 438 },
@@ -94,6 +102,10 @@ export const LEVELS = [
     obstacles: [],
     trees: [{ x: 290, y: 175, fruits: 3 }],
     stonePiles: [{ x: 100, y: 460 }, { x: 760, y: 265 }],
+    boosts: [
+      { x: 350, y: 315, type: 'stamina' },
+      { x: 565, y: 220, type: 'health' }
+    ],
     enemies: [
       { type: 'triceratops', padId: 2, x: 560, y: 415, minX: 475, maxX: 665, speed: 58 }
     ],
@@ -117,7 +129,7 @@ export const LEVELS = [
     tipEn: 'Watch the overhanging rock arches! Keep your bamboo rotor clear of ceilings.',
     initialWaterY: 560,
     maxWaterY: 210,
-    waterRiseSpeed: 3.8,
+    waterRiseSpeed: 4.5,
     windBase: 0,
     rain: false,
     spawnP1: { x: 145, y: 448 },
@@ -134,6 +146,10 @@ export const LEVELS = [
     ],
     trees: [{ x: 475, y: 315, fruits: 3 }],
     stonePiles: [{ x: 95, y: 470 }, { x: 745, y: 445 }],
+    boosts: [
+      { x: 295, y: 365, type: 'stamina' },
+      { x: 660, y: 155, type: 'health' }
+    ],
     enemies: [
       { type: 'pterodactyl', x: 480, y: 235, minX: 110, maxX: 850, speed: 108, amp: 16 }
     ],
@@ -157,7 +173,7 @@ export const LEVELS = [
     tipEn: 'When the wall Dino puffs its cheeks, brace for a mighty sneeze gust!',
     initialWaterY: 560,
     maxWaterY: 205,
-    waterRiseSpeed: 4.0,
+    waterRiseSpeed: 4.5,
     windBase: -8,
     rain: false,
     spawnP1: { x: 150, y: 448 },
@@ -173,6 +189,10 @@ export const LEVELS = [
     ],
     trees: [{ x: 200, y: 280, fruits: 3 }, { x: 740, y: 430, fruits: 2 }],
     stonePiles: [{ x: 100, y: 470 }, { x: 715, y: 430 }],
+    boosts: [
+      { x: 480, y: 375, type: 'stamina' },
+      { x: 480, y: 185, type: 'health' }
+    ],
     enemies: [
       { type: 'sneeze', x: 40, y: 340, dir: 1, range: 430, cycle: 6.0 },
       { type: 'pterodactyl', x: 540, y: 140, minX: 280, maxX: 870, speed: 105, amp: 20 }
@@ -198,7 +218,7 @@ export const LEVELS = [
     tipEn: 'Ride the rising steam geysers to save stamina on high climbs!',
     initialWaterY: 560,
     maxWaterY: 195,
-    waterRiseSpeed: 4.3,
+    waterRiseSpeed: 4.5,
     windBase: 0,
     rain: false,
     spawnP1: { x: 135, y: 453 },
@@ -213,6 +233,10 @@ export const LEVELS = [
     obstacles: [],
     trees: [{ x: 475, y: 365, fruits: 3 }, { x: 188, y: 215, fruits: 2 }],
     stonePiles: [{ x: 88, y: 475 }, { x: 755, y: 455 }],
+    boosts: [
+      { x: 295, y: 265, type: 'stamina' },
+      { x: 605, y: 270, type: 'health' }
+    ],
     enemies: [
       { type: 'pterodactyl', x: 500, y: 235, minX: 210, maxX: 830, speed: 118, amp: 24 }
     ],
@@ -257,6 +281,10 @@ export const LEVELS = [
     ],
     trees: [{ x: 475, y: 340, fruits: 3 }, { x: 760, y: 440, fruits: 2 }],
     stonePiles: [{ x: 88, y: 470 }, { x: 418, y: 340 }],
+    boosts: [
+      { x: 305, y: 390, type: 'stamina' },
+      { x: 615, y: 270, type: 'health' }
+    ],
     enemies: [
       { type: 'triceratops', padId: 3, x: 475, y: 340, minX: 405, maxX: 550, speed: 64 },
       { type: 'pterodactyl', x: 320, y: 135, minX: 230, maxX: 700, speed: 122, amp: 18 }
@@ -302,6 +330,10 @@ export const LEVELS = [
     ],
     trees: [{ x: 480, y: 350, fruits: 3 }, { x: 205, y: 205, fruits: 2 }],
     stonePiles: [{ x: 92, y: 470 }, { x: 750, y: 460 }],
+    boosts: [
+      { x: 475, y: 255, type: 'stamina' },
+      { x: 645, y: 345, type: 'health' }
+    ],
     enemies: [
       { type: 'triceratops', padId: 2, x: 800, y: 460, minX: 735, maxX: 880, speed: 66 },
       { type: 'pterodactyl', x: 470, y: 180, minX: 290, maxX: 670, speed: 128, amp: 20 }
@@ -346,6 +378,10 @@ export const LEVELS = [
     ],
     trees: [{ x: 485, y: 365, fruits: 3 }, { x: 185, y: 205, fruits: 3 }],
     stonePiles: [{ x: 88, y: 475 }, { x: 758, y: 455 }, { x: 422, y: 365 }],
+    boosts: [
+      { x: 295, y: 280, type: 'stamina' },
+      { x: 625, y: 270, type: 'health' }
+    ],
     enemies: [
       { type: 'pterodactyl', x: 350, y: 270, minX: 140, maxX: 840, speed: 126, amp: 20 },
       { type: 'pterodactyl', x: 640, y: 115, minX: 280, maxX: 870, speed: 134, amp: 14 },
@@ -394,6 +430,10 @@ export const LEVELS = [
     ],
     trees: [{ x: 490, y: 360, fruits: 3 }, { x: 180, y: 230, fruits: 3 }],
     stonePiles: [{ x: 84, y: 475 }, { x: 760, y: 465 }, { x: 420, y: 360 }],
+    boosts: [
+      { x: 275, y: 280, type: 'stamina' },
+      { x: 625, y: 265, type: 'health' }
+    ],
     enemies: [
       { type: 'triceratops', padId: 3, x: 485, y: 360, minX: 410, maxX: 565, speed: 68 },
       { type: 'pterodactyl', x: 510, y: 210, minX: 250, maxX: 850, speed: 138, amp: 22 },
@@ -425,7 +465,7 @@ export const LEVELS = [
     tipEn: 'Special Level! Fly left-to-right across the valley to carry the villager from West Village (1) to East Village (3)!',
     initialWaterY: 560,
     maxWaterY: 360,
-    waterRiseSpeed: 1.4,
+    waterRiseSpeed: 2.6,
     windBase: 4,
     rain: false,
     spawnP1: { x: 150, y: 438 },
@@ -446,6 +486,11 @@ export const LEVELS = [
     stonePiles: [
       { x: 105, y: 460 },
       { x: 1140, y: 375 }
+    ],
+    boosts: [
+      { x: 520, y: 320, type: 'stamina' },
+      { x: 920, y: 265, type: 'health' },
+      { x: 1685, y: 325, type: 'stamina' }
     ],
     enemies: [
       { type: 'pterodactyl', x: 760, y: 290, minX: 420, maxX: 1040, speed: 105, amp: 24 },
@@ -474,7 +519,7 @@ export const LEVELS = [
     tipEn: 'Special Expedition! Cross the volcanic gorge left-to-right riding steam geysers to Summit Village (4)!',
     initialWaterY: 560,
     maxWaterY: 320,
-    waterRiseSpeed: 1.7,
+    waterRiseSpeed: 2.8,
     windBase: 10,
     rain: false,
     spawnP1: { x: 150, y: 443 },
@@ -498,6 +543,11 @@ export const LEVELS = [
       { x: 102, y: 465 },
       { x: 1000, y: 410 },
       { x: 1835, y: 315 }
+    ],
+    boosts: [
+      { x: 615, y: 335, type: 'stamina' },
+      { x: 1520, y: 295, type: 'health' },
+      { x: 2235, y: 245, type: 'stamina' }
     ],
     enemies: [
       { type: 'triceratops', padId: 2, x: 1075, y: 410, minX: 985, maxX: 1170, speed: 62 },

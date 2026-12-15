@@ -7,6 +7,9 @@ import {
   MAX_HULL,
   MAX_STAMINA,
   FRUIT_STAMINA_GAIN,
+  BOOST_STAMINA_GAIN,
+  BOOST_TURBO_DURATION,
+  BOOST_HEALTH_GAIN,
   HELI_W,
   HELI_H,
   I18N
@@ -17,6 +20,7 @@ import {
   Passenger,
   Stone,
   Fruit,
+  Boost,
   Enemy,
   Geyser,
   Particle,
@@ -61,6 +65,8 @@ export class GameEngine {
     this.passengers = [];
     this.stones = [];
     this.fruits = [];
+    this.boosts = [];
+    this._boostSpawnTimer = 14;
     this.trees = [];
     this.stonePiles = [];
     this.enemies = [];
@@ -205,6 +211,8 @@ export class GameEngine {
     this.floatingTexts = [];
     this.stones = [];
     this.fruits = [];
+    this.boosts = (this.level.boosts || []).map((b) => new Boost(b.x, b.y, b.type, true));
+    this._boostSpawnTimer = 14;
 
     this.trees = (this.level.trees || []).map((tr) => ({
       x: tr.x,
@@ -341,9 +349,10 @@ export class GameEngine {
 
     this.audio?.updateRotor(maxRpm, anyPedaling, anyFlying || anyPedaling);
 
-    // Stones, Fruits, Passengers, Particles
+    // Stones, Fruits, Boosts, Passengers, Particles
     this._updateStones(clampedDt);
     this._updateFruits(clampedDt);
+    this._updateBoosts(clampedDt);
     this._updatePassengers(clampedDt);
     this._updateParticles(clampedDt);
 
@@ -423,8 +432,21 @@ export class GameEngine {
       }
     }
 
-    // Sweat drop visual when low stamina
-    if (heli.stamina < 25 && heli.isPedaling) {
+    // Sweat drop visual when low stamina / emerald sparkles during stamina boost
+    if (heli.staminaBoostTimer > 0 && Math.random() < 0.35) {
+      this.particles.push(
+        new Particle(
+          heli.x + (Math.random() - 0.5) * 26,
+          heli.y + 6,
+          -heli.vx * 0.25 + (Math.random() - 0.5) * 30,
+          18 + Math.random() * 25,
+          Math.random() < 0.5 ? '#7dff9c' : '#ffe478',
+          3.2,
+          0.36,
+          -20
+        )
+      );
+    } else if (heli.stamina < 25 && heli.isPedaling) {
       heli.sweatTimer += dt;
       if (heli.sweatTimer > 0.25) {
         heli.sweatTimer = 0;
@@ -531,21 +553,23 @@ export class GameEngine {
       heli.waterDipTimer = Math.max(0, heli.waterDipTimer - dt * 2.5);
     }
 
-    // Enemy collisions
+    // Enemy collisions (tight visual-core elliptical hitboxes)
     if (heli.invulnTimer <= 0 && heli.alive) {
       for (const enemy of this.enemies) {
         if (enemy.stunTimer > 0) continue;
         if (enemy.type === 'pterodactyl') {
-          const dist = Math.hypot(heli.x - enemy.x, heli.y - enemy.y);
-          if (dist < 32) {
+          const pdx = (heli.x - (enemy.x + enemy.dir * 4)) / 24;
+          const pdy = (heli.y - enemy.y) / 16;
+          if (pdx * pdx + pdy * pdy < 1.0) {
             this._damageChopper(heli, 1, 'reasonCrash');
             heli.vx = (heli.x < enemy.x ? -1 : 1) * 145;
             heli.vy = -105;
             break;
           }
         } else if (enemy.type === 'triceratops') {
-          const dist = Math.hypot(heli.x - enemy.x, (heli.y + 8) - (enemy.y - 16));
-          if (dist < 34) {
+          const tdx = (heli.x - (enemy.x + enemy.dir * 3)) / 24;
+          const tdy = ((heli.y + 3) - (enemy.y - 12)) / 18;
+          if (tdx * tdx + tdy * tdy < 1.0) {
             this._damageChopper(heli, 1, 'reasonCrash');
             heli.vx = (heli.x < enemy.x ? -1 : 1) * 155;
             heli.vy = -135;
@@ -746,6 +770,7 @@ export class GameEngine {
             this.levelScore += 250;
             this.audio?.playDinoBonk();
             this.floatingTexts.push(new FloatingText(enemy.x, enemy.y - 34, 'BONK! +250', '#ffe57f'));
+            this._maybeDropHealthBoost(enemy.x, Math.max(115, enemy.y - 24));
             break;
           }
         } else {
@@ -758,6 +783,7 @@ export class GameEngine {
             this.levelScore += 250;
             this.audio?.playDinoBonk();
             this.floatingTexts.push(new FloatingText(enemy.x, ey - 28, 'BONK! +250', '#ffe57f'));
+            this._maybeDropHealthBoost(enemy.x, Math.max(115, ey - 24));
             break;
           }
         }
@@ -845,6 +871,86 @@ export class GameEngine {
     this.fruits = this.fruits.filter((f) => f.active);
   }
 
+  _maybeDropHealthBoost(x, y) {
+    const needsHull = this.choppers.some((c) => c.alive && c.hull < MAX_HULL);
+    if (!needsHull) return;
+    const activeHealth = this.boosts.filter((b) => b.active && b.type === 'health').length;
+    if (activeHealth >= 2) return;
+    this.boosts.push(new Boost(x, y, 'health', false));
+  }
+
+  _updateBoosts(dt) {
+    this._boostSpawnTimer -= dt;
+    if (this._boostSpawnTimer <= 0) {
+      this._boostSpawnTimer = 16;
+      const activeCount = this.boosts.filter((b) => b.active).length;
+      if (activeCount < 3) {
+        const needsHull = this.choppers.some((c) => c.alive && c.hull < MAX_HULL);
+        const type = needsHull && Math.random() < 0.6 ? 'health' : 'stamina';
+        const worldW = this.level.worldWidth || WORLD_W;
+        const focus = this.choppers.find((c) => c.alive)?.x ?? worldW * 0.5;
+        const minX = Math.max(95, focus - 280);
+        const maxX = Math.min(worldW - 95, focus + 280);
+        const bx = minX + Math.random() * Math.max(20, maxX - minX);
+        const maxSafeY = Math.max(135, this.waterY - 120);
+        const by = Math.max(120, Math.min(maxSafeY, 190 + Math.random() * 140));
+        this.boosts.push(new Boost(bx, by, type, false));
+      }
+    }
+
+    for (const b of this.boosts) {
+      if (!b.active) continue;
+      if (!b.permanent) {
+        b.life -= dt;
+        if (b.life <= 0) {
+          b.active = false;
+          continue;
+        }
+      }
+      b.baseY = Math.min(b.baseY, this.waterY - 26);
+      b.y = b.baseY + Math.sin(this.levelTime * 3.4 + b.bobPhase) * 7;
+
+      for (const heli of this.choppers) {
+        if (!heli.alive) continue;
+        if (Math.hypot(heli.x - b.x, heli.y - b.y) < 34) {
+          b.active = false;
+          if (b.type === 'health') {
+            if (heli.hull < MAX_HULL) {
+              heli.hull = Math.min(MAX_HULL, heli.hull + BOOST_HEALTH_GAIN);
+              this.score += 150;
+              this.levelScore += 150;
+              this.floatingTexts.push(new FloatingText(heli.x, heli.y - 30, this.t('boostHealth'), '#ff6b81'));
+            } else {
+              this.score += 250;
+              this.levelScore += 250;
+              this.floatingTexts.push(new FloatingText(heli.x, heli.y - 30, this.t('boostHealthFull'), '#ff99aa'));
+            }
+            this.audio?.playBoostHealth();
+            for (let i = 0; i < 10; i++) {
+              this.particles.push(
+                new Particle(b.x, b.y, (Math.random() - 0.5) * 140, (Math.random() - 0.5) * 140, '#ff6b81', 4, 0.5, 40)
+              );
+            }
+          } else {
+            heli.stamina = Math.min(MAX_STAMINA, heli.stamina + BOOST_STAMINA_GAIN);
+            heli.staminaBoostTimer = Math.max(heli.staminaBoostTimer, BOOST_TURBO_DURATION);
+            this.score += 150;
+            this.levelScore += 150;
+            this.audio?.playBoostStamina();
+            this.floatingTexts.push(new FloatingText(heli.x, heli.y - 30, this.t('boostStamina'), '#7dff9c'));
+            for (let i = 0; i < 10; i++) {
+              this.particles.push(
+                new Particle(b.x, b.y, (Math.random() - 0.5) * 140, (Math.random() - 0.5) * 140, '#7dff9c', 4, 0.5, 40)
+              );
+            }
+          }
+          break;
+        }
+      }
+    }
+    this.boosts = this.boosts.filter((b) => b.active);
+  }
+
   _updatePassengers(dt) {
     // Identify highest dry pad for emergency evacuation if a requested pad goes underwater
     const dryPads = this.level.platforms.filter((p) => p.y < this.waterY - 6);
@@ -920,30 +1026,64 @@ export class GameEngine {
           return;
         }
 
-        // Rescue rope check
+        // Rescue rope latch check (generous hover range: up to 155px above swimmer!)
         for (const heli of this.choppers) {
-          if (!heli.alive || heli.passenger || heli.landed) continue;
+          if (!heli.alive || heli.passenger || heli.landed || heli.hoistingPassenger) continue;
           const dx = Math.abs(heli.x - p.x);
           const dy = p.y - heli.y;
-          if (dx < 36 && dy >= 12 && dy <= 76) {
-            heli.rescueRopeLen = dy;
-            p.x += (heli.x - p.x) * Math.min(1, dt * 6);
-            p.drownTimer = Math.min(15.0, p.drownTimer + dt * 1.4);
-            // Hoist speed!
-            if (dy < 36) {
+          if (dx < 56 && dy >= 10 && dy <= 155) {
+            if (dy <= 31) {
               this._boardPassenger(p, heli);
               heli.rescueRopeLen = 0;
               break;
             }
-          } else if (heli.rescueRopeLen > 0) {
-            heli.rescueRopeLen = Math.max(0, heli.rescueRopeLen - dt * 120);
+            p.state = 'hoisting';
+            p.hoistCarrier = heli;
+            heli.hoistingPassenger = p;
+            heli.rescueRopeLen = Math.max(16, dy);
+            p.drownTimer = Math.min(15.0, p.drownTimer + 2.0);
+            p.shoutText = this.t('shoutHoist');
+            p.shoutTimer = 2.5;
+            this.audio?.playRopeLatch();
+            break;
           }
+        }
+      } else if (p.state === 'hoisting') {
+        const carrier = p.hoistCarrier;
+        if (
+          !carrier ||
+          !carrier.alive ||
+          carrier.landed ||
+          carrier.passenger ||
+          Math.abs(carrier.x - p.x) > 130 ||
+          (p.y - carrier.y) > 200
+        ) {
+          if (carrier && carrier.hoistingPassenger === p) {
+            carrier.hoistingPassenger = null;
+          }
+          p.hoistCarrier = null;
+          p.state = 'swimming';
+          p.y = Math.min(this.waterY, Math.max(p.y, this.waterY - 12));
+          continue;
+        }
+
+        p.x += (carrier.x - p.x) * Math.min(1, dt * 8);
+        p.y = Math.min(this.waterY, Math.max(carrier.y + 18, p.y - 115 * dt));
+        p.drownTimer = Math.min(15.0, p.drownTimer + dt * 2.0);
+        carrier.rescueRopeLen = Math.max(12, p.y - carrier.y);
+
+        if (p.y - carrier.y <= 31) {
+          p.hoistCarrier = null;
+          carrier.hoistingPassenger = null;
+          carrier.rescueRopeLen = 0;
+          this._boardPassenger(p, carrier);
         }
       } else if (p.state === 'aboard') {
         const carrier = this.choppers.find((c) => c.passenger === p);
         if (!carrier || !carrier.alive) {
           // Carrier crashed! Drop passenger to swim if above water
           p.state = 'swimming';
+          p.hoistCarrier = null;
           p.y = Math.min(this.waterY, p.y);
           p.drownTimer = 14.0;
           continue;
@@ -970,9 +1110,20 @@ export class GameEngine {
         }
       }
     }
+
+    // Smoothly retract rescue ropes when not actively hoisting
+    for (const heli of this.choppers) {
+      if (!heli.hoistingPassenger && heli.rescueRopeLen > 0) {
+        heli.rescueRopeLen = Math.max(0, heli.rescueRopeLen - dt * 160);
+      }
+    }
   }
 
   _boardPassenger(p, heli) {
+    p.hoistCarrier = null;
+    if (heli.hoistingPassenger === p) {
+      heli.hoistingPassenger = null;
+    }
     p.state = 'aboard';
     p.panic = false;
     p.shoutText = `${p.toPad}!`;

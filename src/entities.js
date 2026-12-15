@@ -45,6 +45,7 @@ export class Helicopter {
     this.landedPadId = null;
 
     this.passenger = null;
+    this.hoistingPassenger = null;
     this.carryingStone = false;
     this.waterDipTimer = 0;
     this.alive = true;
@@ -52,6 +53,7 @@ export class Helicopter {
     this.skidCompress = 0;
     this.sweatTimer = 0;
     this.actionCooldown = 0;
+    this.staminaBoostTimer = 0;
     this.bodyColor = playerIndex === 0 ? '#d88b3a' : '#3a9fd8';
     this.bandanaColor = playerIndex === 0 ? '#e64227' : '#2ecc71';
   }
@@ -73,8 +75,10 @@ export class Helicopter {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.actionCooldown > 0) this.actionCooldown = Math.max(0, this.actionCooldown - dt);
     if (this.skidCompress > 0) this.skidCompress = Math.max(0, this.skidCompress - dt * 5);
+    if (this.staminaBoostTimer > 0) this.staminaBoostTimer = Math.max(0, this.staminaBoostTimer - dt);
 
-    const wantsUp = Boolean(input.up) && this.stamina > 0.5;
+    const hasTurbo = this.staminaBoostTimer > 0;
+    const wantsUp = Boolean(input.up) && (hasTurbo || this.stamina > 0.5);
     const wantsLeft = Boolean(input.left);
     const wantsRight = Boolean(input.right);
     const wantsDown = Boolean(input.down);
@@ -105,15 +109,19 @@ export class Helicopter {
     // Pedaling & rotor lift
     let ay = GRAVITY * weightMult;
     if (wantsUp) {
-      ay -= THRUST;
-      const drainRate = PEDAL_STAMINA_DRAIN * (0.85 + 0.25 * weightMult);
-      this.stamina = Math.max(0, this.stamina - drainRate * dt);
+      ay -= hasTurbo ? THRUST * 1.12 : THRUST;
+      if (hasTurbo) {
+        this.stamina = Math.min(MAX_STAMINA, this.stamina + 14 * dt);
+      } else {
+        const drainRate = PEDAL_STAMINA_DRAIN * (0.85 + 0.25 * weightMult);
+        this.stamina = Math.max(0, this.stamina - drainRate * dt);
+      }
       this.pedalPhase += dt * 15;
       this.rotorRpm = Math.min(1, this.rotorRpm + dt * 3.4);
     } else {
       this.rotorRpm = Math.max(0.28, this.rotorRpm - dt * 0.75);
       // Slight gentle recovery when gliding/not pedaling
-      this.stamina = Math.min(MAX_STAMINA, this.stamina + 2.2 * dt);
+      this.stamina = Math.min(MAX_STAMINA, this.stamina + (hasTurbo ? 14 : 2.2) * dt);
       if (wantsDown) {
         ay += AIR_BRAKE_ACCEL;
       }
@@ -121,12 +129,13 @@ export class Helicopter {
 
     // Horizontal pedaling tilt
     let ax = windForce;
+    const hAccel = hasTurbo ? HORIZ_ACCEL * 1.15 : HORIZ_ACCEL;
     if (wantsLeft) {
-      ax -= HORIZ_ACCEL;
+      ax -= hAccel;
       this.facing = -1;
     }
     if (wantsRight) {
-      ax += HORIZ_ACCEL;
+      ax += hAccel;
       this.facing = 1;
     }
 
@@ -175,6 +184,7 @@ export class Passenger {
     this.state = this.delay <= 0.5 ? 'waiting' : 'spawning';
     this.spawnTimer = this.delay;
     this.boardTarget = null;
+    this.hoistCarrier = null;
     this.panic = false;
     this.shoutText = '';
     this.shoutTimer = 0;
@@ -219,6 +229,20 @@ export class Fruit {
     this.landed = false;
     this.life = 18;
     this.bob = Math.random() * Math.PI * 2;
+  }
+}
+
+export class Boost {
+  constructor(x, y, type = 'stamina', permanent = false) {
+    this.x = x;
+    this.y = y;
+    this.baseY = y;
+    this.type = type === 'health' ? 'health' : 'stamina';
+    this.r = 14;
+    this.active = true;
+    this.bobPhase = Math.random() * Math.PI * 2;
+    this.life = 28;
+    this.permanent = Boolean(permanent);
   }
 }
 

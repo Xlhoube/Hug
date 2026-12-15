@@ -14,7 +14,7 @@ import {
   HELI_H
 } from '../src/constants.js';
 import { LEVELS, findLevelByPassword } from '../src/levels.js';
-import { Helicopter, Stone, Fruit } from '../src/entities.js';
+import { Helicopter, Stone, Fruit, Boost } from '../src/entities.js';
 import { GameEngine } from '../src/game.js';
 import { SoundEngine } from '../src/audio.js';
 
@@ -469,7 +469,12 @@ test('Remotion intro and update modal are wired into index.html and bundled outp
   const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
   assert.ok(html.includes('id="overlay-intro"'), 'index.html must include #overlay-intro');
   assert.ok(html.includes('id="intro-video"'), 'index.html must include #intro-video');
-  assert.ok(html.includes('id="btn-skip-intro"'), 'index.html must include #btn-skip-intro');
+  assert.ok(html.includes('id="ui-intro-tap-hint"'), 'index.html must include #ui-intro-tap-hint');
+  const introSection = html.slice(
+    html.indexOf('id="overlay-intro"'),
+    html.indexOf('</section>', html.indexOf('id="overlay-intro"'))
+  );
+  assert.equal(introSection.includes('<button'), false, '#overlay-intro must not contain clickable buttons');
   assert.ok(html.includes('id="overlay-update"'), 'index.html must include #overlay-update');
   assert.ok(html.includes('12 Níveis'), 'index.html must advertise 12 Níveis');
 
@@ -650,3 +655,88 @@ test('Spatial navigation computes 360-degree offscreen pointers, active waypoint
   }
 });
 
+test('Rescue rope catches swimming passenger from high hover and actively hoists them aboard', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+  const p = engine.passengers[0];
+  const heli = engine.choppers[0];
+
+  p.state = 'swimming';
+  p.x = 500;
+  p.y = engine.waterY;
+  p.drownTimer = 15;
+
+  // Hover 120px above the water — far above the water surface!
+  heli.landed = false;
+  heli.x = 500;
+  heli.y = engine.waterY - 120;
+  heli.vy = 0;
+
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(p.state, 'hoisting');
+  assert.ok(heli.rescueRopeLen >= 100, 'Rope should latch onto swimmer from high hover');
+
+  // Keep hovering safely high above water; rope hoists passenger all the way up
+  for (let i = 0; i < 90; i++) {
+    heli.y = engine.waterY - 120;
+    heli.vy = 0;
+    engine.update(1 / 60, { p1: { up: true } });
+    if (p.state === 'aboard') break;
+  }
+  assert.equal(p.state, 'aboard');
+  assert.equal(heli.passenger, p);
+  assert.equal(heli.rescueRopeLen, 0);
+});
+
+test('Health & Stamina boost pickups repair hull and grant zero-drain turbo flight', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(1, 1);
+  const heli = engine.choppers[0];
+
+  // Test Health boost repair
+  heli.hull = 1;
+  engine.boosts = [new Boost(300, 260, 'health', false)];
+  heli.landed = false;
+  heli.x = 300;
+  heli.y = 260;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(heli.hull, 2);
+
+  // Test Stamina boost refill & zero-drain pedaling
+  heli.stamina = 20;
+  engine.boosts = [new Boost(320, 260, 'stamina', false)];
+  heli.x = 320;
+  heli.y = 260;
+  engine.update(1 / 60, { p1: { up: true } });
+  assert.ok(heli.stamina >= 88, `Stamina boost should refill stamina, got ${heli.stamina}`);
+  assert.ok(heli.staminaBoostTimer > 0, 'Stamina boost should activate turbo timer');
+
+  const boostedStamina = heli.stamina;
+  for (let i = 0; i < 30; i++) {
+    engine.update(1 / 60, { p1: { up: true } });
+  }
+  assert.ok(heli.stamina >= boostedStamina, 'Pedaling during turbo boost must not drain stamina');
+});
+
+test('Tighter enemy hitboxes allow near-misses and only hurt on genuine body contact', () => {
+  const engine = new GameEngine({ storage: null });
+  engine.startGame(3, 1); // Level 3 has Triceratops at enemies[0]
+  const tricera = engine.enemies[0];
+  const heli = engine.choppers[0];
+
+  // Near-miss flying clearly above Triceratops back
+  heli.landed = false;
+  heli.invulnTimer = 0;
+  heli.x = tricera.x;
+  heli.y = tricera.y - 42;
+  heli.vy = 0;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(heli.hull, MAX_HULL, 'Flying 42px above triceratops pad should not trigger damage');
+
+  // Direct overlap hits body
+  heli.invulnTimer = 0;
+  heli.x = tricera.x;
+  heli.y = tricera.y - 16;
+  engine.update(1 / 60, { p1: {} });
+  assert.equal(heli.hull, MAX_HULL - 1, 'Genuine body overlap with triceratops should deal 1 damage');
+});

@@ -94,8 +94,7 @@ const ui = {
   introFallbackBros: document.getElementById('intro-fallback-bros'),
   introFallbackUgh: document.getElementById('intro-fallback-ugh'),
   introStagePill: document.getElementById('intro-stage-pill'),
-  btnIntroSound: document.getElementById('btn-intro-sound'),
-  btnSkipIntro: document.getElementById('btn-skip-intro'),
+  uiIntroTapHint: document.getElementById('ui-intro-tap-hint'),
 
   overlayUpdate: document.getElementById('overlay-update'),
   btnUpdateClose: document.getElementById('btn-update-close'),
@@ -285,6 +284,7 @@ function applyLocalization() {
   ui.uiGameTitle.textContent = engine.t('gameTitle');
   ui.uiSubtitle.textContent = engine.t('subtitle');
   ui.uiTagline.textContent = engine.t('tagline');
+  if (ui.uiIntroTapHint) ui.uiIntroTapHint.textContent = engine.t('introTapHint');
   ui.btnPlay.textContent = engine.t('startGame');
   ui.btnOpenMenu.textContent = engine.t('menuTitle');
 
@@ -474,11 +474,13 @@ function syncHud() {
       ui.hudHullHearts.textContent = h1;
     }
     const minStam = p2 && p2.alive ? Math.min(p1.stamina, p2.stamina) : p1.stamina;
+    const anyTurbo = (p1 && p1.staminaBoostTimer > 0) || (p2 && p2.alive && p2.staminaBoostTimer > 0);
     ui.hudStaminaFill.style.width = `${Math.max(0, Math.min(100, minStam))}%`;
+    ui.hudStaminaFill.classList.toggle('turbo', Boolean(anyTurbo));
   }
 
-  const floodPct = Math.round(engine.getFloodRatio() * 100);
-  ui.hudFloodFill.style.width = `${floodPct}%`;
+  const floodPct = Math.max(0, Math.min(100, engine.getFloodRatio() * 100));
+  ui.hudFloodFill.style.width = `${floodPct.toFixed(1)}%`;
 
   const showLiftoffHint =
     engine.state === 'playing' &&
@@ -774,6 +776,8 @@ let updatePromptDismissed = false;
 // Remotion Cinematic Intro Player (Bros99StudioIntro + UghGameIntro)
 let introFallbackTimers = [];
 let introHideTimer = null;
+let advanceActiveIntroClip = null;
+let lastIntroTapMs = 0;
 
 function clearIntroTimers() {
   for (const t of introFallbackTimers) clearTimeout(t);
@@ -787,6 +791,7 @@ function clearIntroTimers() {
 function finishIntro() {
   if (!introActive) return;
   introActive = false;
+  advanceActiveIntroClip = null;
   clearIntroTimers();
   if (ui.introVideo) {
     ui.introVideo.classList.remove('is-playing');
@@ -835,9 +840,10 @@ function playIntroSequence() {
   if (!ui.overlayIntro) return;
   clearIntroTimers();
   introActive = true;
+  advanceActiveIntroClip = null;
+  lastIntroTapMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
   syncTouchControlsVisibility();
   ui.overlayIntro.classList.remove('hidden', 'fade-out');
-  if (ui.btnIntroSound) ui.btnIntroSound.classList.add('hidden');
 
   const clips = [
     {
@@ -867,8 +873,25 @@ function playIntroSequence() {
     const clip = clips[clipIdx];
     if (ui.introStagePill) ui.introStagePill.textContent = clip.label;
 
+    const startFallback = () => {
+      let fallbackDone = false;
+      const doneFallback = () => {
+        if (!introActive || fallbackDone) return;
+        fallbackDone = true;
+        advanceActiveIntroClip = null;
+        clearIntroTimers();
+        if (clipIdx + 1 >= clips.length) {
+          finishIntro();
+        } else {
+          playClip(clipIdx + 1);
+        }
+      };
+      advanceActiveIntroClip = doneFallback;
+      runClipFallback(clip, doneFallback);
+    };
+
     if (!video) {
-      runClipFallback(clip, () => playClip(clipIdx + 1));
+      startFallback();
       return;
     }
 
@@ -885,9 +908,10 @@ function playIntroSequence() {
     let clipSettled = false;
     let playAttemptedForIdx = -1;
 
-    const advanceToNext = () => {
+    const advanceToNext = (immediate = false) => {
       if (!introActive || clipSettled) return;
       clipSettled = true;
+      advanceActiveIntroClip = null;
       clearIntroTimers();
       video.classList.remove('is-playing');
       try {
@@ -899,12 +923,18 @@ function playIntroSequence() {
         finishIntro();
         return;
       }
+      if (immediate) {
+        playClip(clipIdx + 1);
+        return;
+      }
       introFallbackTimers.push(
         setTimeout(() => {
           if (introActive) playClip(clipIdx + 1);
-        }, 180)
+        }, 140)
       );
     };
+
+    advanceActiveIntroClip = () => advanceToNext(true);
 
     const fallbackClip = () => {
       if (!introActive || clipSettled) return;
@@ -916,7 +946,7 @@ function playIntroSequence() {
       } catch {
         // ignore pause errors
       }
-      runClipFallback(clip, () => playClip(clipIdx + 1));
+      startFallback();
     };
 
     const tryPlayCurrent = (srcIdx) => {
@@ -946,7 +976,7 @@ function playIntroSequence() {
       video.load();
     };
 
-    video.onended = advanceToNext;
+    video.onended = () => advanceToNext(false);
     video.ontimeupdate = () => {
       if (!introActive || clipSettled) return;
       if (video.currentTime > 0.04) {
@@ -969,19 +999,20 @@ function playIntroSequence() {
   playClip(0);
 }
 
-if (ui.btnSkipIntro) {
-  ui.btnSkipIntro.addEventListener('click', () => {
+if (ui.overlayIntro) {
+  ui.overlayIntro.addEventListener('pointerdown', (e) => {
+    if (!introActive) return;
+    e.preventDefault();
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - lastIntroTapMs < 180) return;
+    lastIntroTapMs = now;
     audio.unlock();
     audio.playUiClick();
-    finishIntro();
-  });
-}
-
-if (ui.btnIntroSound && ui.introVideo) {
-  ui.btnIntroSound.addEventListener('click', () => {
-    audio.unlock();
-    ui.introVideo.muted = !ui.introVideo.muted;
-    ui.btnIntroSound.textContent = ui.introVideo.muted ? '🔇 Som' : '🔊 Som';
+    if (typeof advanceActiveIntroClip === 'function') {
+      advanceActiveIntroClip();
+    } else {
+      finishIntro();
+    }
   });
 }
 
@@ -1233,6 +1264,13 @@ ui.btnGoMenu.addEventListener('click', () => {
   engine.startDemo();
 });
 
+if (ui.levelBanner) {
+  ui.levelBanner.addEventListener('click', () => {
+    bannerTimer = 0;
+    ui.levelBanner.classList.add('hidden');
+  });
+}
+
 // Global first-gesture audio unlock + auto-show touch controls on real touch
 const unlockAudioOnce = () => audio.unlock();
 window.addEventListener('pointerdown', unlockAudioOnce, { passive: true });
@@ -1251,8 +1289,17 @@ window.addEventListener(
 window.addEventListener('keydown', (e) => {
   audio.unlock();
   if (introActive) {
-    if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
-      e.preventDefault();
+    e.preventDefault();
+    if (e.code === 'Escape') {
+      finishIntro();
+      return;
+    }
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - lastIntroTapMs < 180) return;
+    lastIntroTapMs = now;
+    if (typeof advanceActiveIntroClip === 'function') {
+      advanceActiveIntroClip();
+    } else {
       finishIntro();
     }
     return;
